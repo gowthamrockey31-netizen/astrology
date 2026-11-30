@@ -108,7 +108,10 @@ class JamakkolPlanetCalculator {
       final nakIdx = (padaIndex ~/ 4).clamp(0, 26);
       final pada = (padaIndex % 4) + 1;
 
-      final borderInfo = getRasiBorderInfo(displayRasiIdx);
+      // Use raw celestial Rasi index for border coordinate mapping so the 8 outer planets
+      // occupy their respective 8 distinct perimeter slots around the chart without
+      // collapsing into the 4 corners during the 1:31 PM - 2:00 PM time range.
+      final borderInfo = getRasiBorderInfo(rawRIdx);
       final formattedDms = AstrologyCalculator.formatRasiDegree(degInRasi);
 
       result.add(JamakkolPlanet(

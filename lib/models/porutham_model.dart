@@ -2,6 +2,60 @@ enum PoruthamStatus {
   matched,
   notMatched,
   notCalculated,
+  uthamam,
+}
+
+/// Rajju Group classifications (5 groups)
+enum RajjuGroup {
+  shirasu, // Head (சிரசு / தலை)
+  kanda,   // Neck (கண்டம் / கழுத்து)
+  udara,   // Stomach (உதரம் / வயிறு)
+  thodai,  // Thigh (தொடை / கடி)
+  paadha,  // Foot (பாதம் / பதம்)
+}
+
+/// Rajju Direction (ஏறு / இறங்கு)
+enum RajjuDirection {
+  none,   // No direction (for Shirasu)
+  eru,    // Ascending (ஏறு)
+  irangu, // Descending (இறங்கு)
+}
+
+/// Rajju Match Result
+enum RajjuMatchResult {
+  matched,    // Rule A: Different Rajju groups -> Matched
+  uthamam,    // Rule B: Same Rajju group, opposite directions -> Uthamam
+  notMatched, // Rule C (same direction) or Rule D (Shirasu) -> Not Matched
+}
+
+/// Detailed classification of a Nakshatra in the 9 Rajju divisions
+class RajjuClassification {
+  final int starIndex;
+  final String starNameTa;
+  final String starNameEn;
+  final RajjuGroup group;
+  final RajjuDirection direction;
+  final String groupNameEn;
+  final String groupNameTa;
+  final String directionNameEn;
+  final String directionNameTa;
+
+  const RajjuClassification({
+    required this.starIndex,
+    required this.starNameTa,
+    required this.starNameEn,
+    required this.group,
+    required this.direction,
+    required this.groupNameEn,
+    required this.groupNameTa,
+    required this.directionNameEn,
+    required this.directionNameTa,
+  });
+
+  bool get isShirasu => group == RajjuGroup.shirasu;
+
+  String get displayEn => isShirasu ? groupNameEn : '$groupNameEn - $directionNameEn';
+  String get displayTa => isShirasu ? groupNameTa : '$groupNameTa - $directionNameTa';
 }
 
 class PoruthamItem {
@@ -13,6 +67,7 @@ class PoruthamItem {
   final String? femaleInfoTa;
   final String? maleInfoTa;
   final String? metricInfoTa;
+  final String? customStatusText;
 
   PoruthamItem({
     required this.id,
@@ -23,14 +78,20 @@ class PoruthamItem {
     this.femaleInfoTa,
     this.maleInfoTa,
     this.metricInfoTa,
+    this.customStatusText,
   });
 
-  bool get isMatched => status == PoruthamStatus.matched;
+  bool get isMatched => status == PoruthamStatus.matched || status == PoruthamStatus.uthamam;
 
   String get statusTextTa {
+    if (customStatusText != null && customStatusText!.isNotEmpty) {
+      return customStatusText!;
+    }
     switch (status) {
       case PoruthamStatus.matched:
         return 'பொருந்தும்';
+      case PoruthamStatus.uthamam:
+        return 'உத்தமம்';
       case PoruthamStatus.notMatched:
         return 'பொருந்தாது';
       case PoruthamStatus.notCalculated:

@@ -9,21 +9,21 @@ import 'kp2_dasha_engine.dart';
 
 /// Top-Level Complete Calculation Engine for KP Method 2
 class KP2CompleteEngine {
-  /// Calculate all KP Method 2 results for a given birth profile
-  static KP2Result calculate(KP2BirthData data) {
-    // 1. Compute Julian Day & Lahiri Ayanamsa
+  /// Calculate all KP Method 2 results for a given birth profile and optional transit data
+  static KP2Result calculate(KP2BirthData data, {KP2BirthData? transitData}) {
+    // 1. Compute Birth Julian Day & Lahiri Ayanamsa
     final jd = KP2AstronomyEngine.getJulianDay(data);
     final ayanamsa = KP2AstronomyEngine.getLahiriAyanamsa(jd);
     final ayanamsaDms = KP2AstronomyEngine.formatAyanamsa(ayanamsa);
 
-    // 2. Compute 12 Placidus Cusps (converted to sidereal with Lahiri Ayanamsa)
+    // 2. Compute 12 Placidus Cusps for Birth Horoscope (sidereal with Lahiri Ayanamsa)
     final cusps = KP2CuspEngine.calculateCusps(
       birthData: data,
       jd: jd,
       ayanamsa: ayanamsa,
     );
 
-    // 3. Compute 9 Planetary Positions with Star, Sub, Sub-Sub, & Occupied House
+    // 3. Compute 9 Planetary Positions for Birth Horoscope
     final planetPositions = KP2AstronomyEngine.calculatePlanets(
       birthData: data,
       jd: jd,
@@ -31,29 +31,59 @@ class KP2CompleteEngine {
       cusps: cusps,
     );
 
-    // 4. Compute Ruling Planets
-    final moonPos = planetPositions.firstWhere((p) => p.planet == KP2Planet.moon);
-    final ascCusp = cusps.firstWhere((c) => c.house == 1);
+    // 4. Extract Birth Ascendant & Birth Moon
+    final birthMoonPos = planetPositions.firstWhere((p) => p.planet == KP2Planet.moon);
+    final birthAscCusp = cusps.firstWhere((c) => c.house == 1);
+
+    // 5. Compute Transit Ascendant & Transit Moon using the same KP Lahiri Ayanamsa
+    final effectiveTransit = transitData ?? data;
+    final transitMoonPos = transitData != null
+        ? () {
+            final tJd = KP2AstronomyEngine.getJulianDay(effectiveTransit);
+            final tAyanamsa = KP2AstronomyEngine.getLahiriAyanamsa(tJd);
+            final tCusps = KP2CuspEngine.calculateCusps(
+              birthData: effectiveTransit,
+              jd: tJd,
+              ayanamsa: tAyanamsa,
+            );
+            final tPlanets = KP2AstronomyEngine.calculatePlanets(
+              birthData: effectiveTransit,
+              jd: tJd,
+              ayanamsa: tAyanamsa,
+              cusps: tCusps,
+            );
+            return (
+              ascCusp: tCusps.firstWhere((c) => c.house == 1),
+              moonPos: tPlanets.firstWhere((p) => p.planet == KP2Planet.moon),
+            );
+          }()
+        : (ascCusp: birthAscCusp, moonPos: birthMoonPos);
+
+    // 6. Compute Ruling Planets (Transit Ruling Planets + Birth-Transit Comparison Details)
     final rulingPlanets = KP2RulingPlanetEngine.calculate(
-      localDateTime: data.localDateTime,
-      moonPosition: moonPos,
-      ascendantCusp: ascCusp,
+      localDateTime: effectiveTransit.localDateTime,
+      moonPosition: transitMoonPos.moonPos,
+      ascendantCusp: transitMoonPos.ascCusp,
+      birthAscendantCusp: birthAscCusp,
+      birthMoonPosition: birthMoonPos,
+      transitData: effectiveTransit,
     );
 
-    // 5. Compute Planet & House Significators with Advantage Filter
+    // 7. Compute Planet & House Significators with Advantage Filter (Birth Horoscope)
     final (planetSigs, houseSigs) = KP2SignificatorEngine.calculate(
       positions: planetPositions,
       cusps: cusps,
     );
 
-    // 6. Compute Vimshottari Dasha Balance and 4-Level Timeline
+    // 8. Compute Vimshottari Dasha Balance and 4-Level Timeline (Birth Horoscope)
     final (dashaBalance, dashaTimeline) = KP2DashaEngine.calculate(
-      moonLongitude: moonPos.siderealLongitude,
+      moonLongitude: birthMoonPos.siderealLongitude,
       birthDateTime: data.localDateTime,
     );
 
     return KP2Result(
       birthData: data,
+      transitData: effectiveTransit,
       julianDay: jd,
       ayanamsa: ayanamsa,
       ayanamsaDms: ayanamsaDms,

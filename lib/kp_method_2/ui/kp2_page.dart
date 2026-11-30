@@ -27,6 +27,7 @@ class KPMethod2Page extends StatefulWidget {
 
 class _KPMethod2PageState extends State<KPMethod2Page> {
   late KP2BirthData _birthData;
+  late KP2BirthData _transitData;
   KP2Result? _result;
   bool _isLoading = true;
   int _selectedTabIndex = 0;
@@ -59,12 +60,24 @@ class _KPMethod2PageState extends State<KPMethod2Page> {
         _birthData = KP2BirthData.defaultTestProfile();
       }
     }
+    final now = DateTime.now();
+    _transitData = KP2BirthData(
+      date: DateTime(now.year, now.month, now.day),
+      time: DateFormat('hh:mm:ss a').format(now),
+      place: _birthData.place,
+      latitude: _birthData.latitude,
+      longitude: _birthData.longitude,
+      timezone: _birthData.timezone,
+    );
   }
 
   void _computeResults() {
     setState(() => _isLoading = true);
     try {
-      final res = KP2CompleteEngine.calculate(_birthData);
+      final res = KP2CompleteEngine.calculate(
+        _birthData,
+        transitData: _transitData,
+      );
       setState(() {
         _result = res;
         _isLoading = false;
@@ -146,6 +159,100 @@ class _KPMethod2PageState extends State<KPMethod2Page> {
                   latitude: double.tryParse(latCtrl.text) ?? _birthData.latitude,
                   longitude: double.tryParse(lonCtrl.text) ?? _birthData.longitude,
                   timezone: double.tryParse(tzCtrl.text) ?? _birthData.timezone,
+                );
+              });
+              Navigator.pop(ctx);
+              _computeResults();
+            },
+            child: const Text('கணக்கிடு (Calculate)', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditTransitDialog() {
+    final dateCtrl = TextEditingController(
+      text: DateFormat('dd-MM-yyyy').format(_transitData.date),
+    );
+    final timeCtrl = TextEditingController(text: _transitData.time);
+    final placeCtrl = TextEditingController(text: _transitData.place);
+    final latCtrl = TextEditingController(text: _transitData.latitude.toString());
+    final lonCtrl = TextEditingController(text: _transitData.longitude.toString());
+    final tzCtrl = TextEditingController(text: _transitData.timezone.toString());
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.backgroundMid,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.primaryGold, width: 1.2),
+        ),
+        title: Row(
+          children: [
+            const Icon(Icons.schedule_rounded, color: AppColors.primaryGold),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'கோச்சார நேரம் திருத்து (Edit Transit)',
+                style: GoogleFonts.notoSansTamil(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.lightGold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildDialogField('கோச்சார தேதி (DD-MM-YYYY)', dateCtrl),
+              _buildDialogField('கோச்சார நேரம் (e.g. 08:49:22 AM)', timeCtrl),
+              _buildDialogField('இடம் (Place)', placeCtrl),
+              _buildDialogField('அட்சரேகை (Latitude)', latCtrl, isNum: true),
+              _buildDialogField('தீர்க்கரேகை (Longitude)', lonCtrl, isNum: true),
+              _buildDialogField('டைம்ஜோன் (Timezone e.g. 5.5)', tzCtrl, isNum: true),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              final now = DateTime.now();
+              dateCtrl.text = DateFormat('dd-MM-yyyy').format(now);
+              timeCtrl.text = DateFormat('hh:mm:ss a').format(now);
+            },
+            child: const Text('தற்போது (Now)', style: TextStyle(color: AppColors.lightGold)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('ரத்து செய்', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryGold,
+              foregroundColor: AppColors.textDark,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              DateTime parsedDate;
+              try {
+                parsedDate = DateFormat('dd-MM-yyyy').parse(dateCtrl.text);
+              } catch (_) {
+                parsedDate = _transitData.date;
+              }
+
+              setState(() {
+                _transitData = KP2BirthData(
+                  date: parsedDate,
+                  time: timeCtrl.text.trim().isNotEmpty ? timeCtrl.text.trim() : _transitData.time,
+                  place: placeCtrl.text.trim().isNotEmpty ? placeCtrl.text.trim() : _transitData.place,
+                  latitude: double.tryParse(latCtrl.text) ?? _transitData.latitude,
+                  longitude: double.tryParse(lonCtrl.text) ?? _transitData.longitude,
+                  timezone: double.tryParse(tzCtrl.text) ?? _transitData.timezone,
                 );
               });
               Navigator.pop(ctx);
@@ -322,7 +429,7 @@ class _KPMethod2PageState extends State<KPMethod2Page> {
             KP2RulingPlanetsWidget(
               rulingPlanets: res.rulingPlanets,
               birthData: res.birthData,
-              onEditTransit: _showEditProfileDialog,
+              onEditTransit: _showEditTransitDialog,
             ),
           ],
         );
@@ -344,7 +451,7 @@ class _KPMethod2PageState extends State<KPMethod2Page> {
             KP2RulingPlanetsWidget(
               rulingPlanets: res.rulingPlanets,
               birthData: res.birthData,
-              onEditTransit: _showEditProfileDialog,
+              onEditTransit: _showEditTransitDialog,
             ),
           ],
         );
@@ -382,7 +489,7 @@ class _KPMethod2PageState extends State<KPMethod2Page> {
             KP2RulingPlanetsWidget(
               rulingPlanets: res.rulingPlanets,
               birthData: res.birthData,
-              onEditTransit: _showEditProfileDialog,
+              onEditTransit: _showEditTransitDialog,
             ),
             const SizedBox(height: 16),
             KP2SignificatorsWidget(

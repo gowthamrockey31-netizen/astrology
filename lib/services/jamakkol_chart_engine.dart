@@ -543,7 +543,7 @@ class JamakkolChartEngine {
       }
 
       final double mappedLon = normalizeDegrees(displayRasiIdx * 30.0 + degInRasi);
-      final borderInfo = getRasiBorderInfo(displayRasiIdx);
+      final borderInfo = getRasiBorderInfo(rawRIdx);
 
       final outerPlanet = JamakkolOuterPlanet(
         key: item.key,
@@ -564,9 +564,6 @@ class JamakkolChartEngine {
 
     // 8. Upagrahas / Prasannam Points
     final double sunDegInRasi = horoscope.sun.degreeInRasi;
-    final int sunD = sunDegInRasi.floor();
-    final int sunM = ((sunDegInRasi - sunD) * 60.0).round();
-    final String sunDegStr = "$sunD° ${sunM.toString().padLeft(2, '0')}'";
 
     // Fractional minutes calculation from reference time preserving precision:
     // hours * 60 + minutes + seconds / 60

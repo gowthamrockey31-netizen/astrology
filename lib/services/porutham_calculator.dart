@@ -377,6 +377,94 @@ class PoruthamCalculator {
     'ரேவதி',
   ];
 
+  static const List<String> nakshatraNamesEn = [
+    'Ashwini',
+    'Bharani',
+    'Karthigai',
+    'Rohini',
+    'Mrigashirsham',
+    'Thiruvathirai',
+    'Punarpoosam',
+    'Poosam',
+    'Ayilyam',
+    'Magam',
+    'Pooram',
+    'Uthiram',
+    'Hastham',
+    'Chithirai',
+    'Swathi',
+    'Visakam',
+    'Anusham',
+    'Kettai',
+    'Moolam',
+    'Pooradam',
+    'Uthiradam',
+    'Thiruvonam',
+    'Avittam',
+    'Sathayam',
+    'Poorattathi',
+    'Uthirattathi',
+    'Revathi',
+  ];
+
+  /// Resolves an integer index, Tamil name, or English name into the canonical 0..26 Nakshatra index.
+  static int resolveNakshatraIndex(dynamic input) {
+    if (input is int) {
+      return ((input % 27) + 27) % 27;
+    }
+    if (input is String) {
+      final s = input.trim().toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9\u0B80-\u0BFF]'), '');
+      if (s.isEmpty) return 0;
+
+      // Direct check against Tamil names
+      for (int i = 0; i < nakshatraNamesTa.length; i++) {
+        final t = nakshatraNamesTa[i].replaceAll(RegExp(r'[^a-zA-Z0-9\u0B80-\u0BFF]'), '').toLowerCase();
+        if (t == s) return i;
+      }
+
+      // Direct check against English names
+      for (int i = 0; i < nakshatraNamesEn.length; i++) {
+        final e = nakshatraNamesEn[i].replaceAll(RegExp(r'[^a-zA-Z0-9\u0B80-\u0BFF]'), '').toLowerCase();
+        if (e == s) return i;
+      }
+
+      // Common aliases and transliterations
+      final Map<String, int> aliases = {
+        'aswini': 0, 'asvini': 0, 'ashwin': 0, 'அஸ்வினி': 0,
+        'barani': 1,
+        'krittika': 2, 'krithika': 2, 'kartigai': 2, 'karthikai': 2, 'karthika': 2,
+        'mrigasirsham': 4, 'mrigashira': 4, 'mrigashiras': 4, 'mirugaseerisham': 4, 'mirugasirisham': 4, 'mirugashirsham': 4, 'mriga': 4,
+        'ardra': 5, 'arudra': 5, 'thiruvaathirai': 5, 'tiruvathirai': 5, 'thiruvadhirai': 5,
+        'punarvasu': 6, 'punarpusam': 6,
+        'pushya': 7, 'pushyam': 7, 'pusam': 7,
+        'ashlesha': 8, 'aslesha': 8, 'asilesha': 8,
+        'magha': 9, 'makam': 9,
+        'purvaphalguni': 10, 'poorva phalguni': 10, 'purvapalguni': 10, 'puram': 10,
+        'uttaraphalguni': 11, 'uttara phalguni': 11, 'uttarapalguni': 11, 'uttiram': 11,
+        'hasta': 12, 'hastam': 12, 'ஹஸ்தம்': 12,
+        'chitra': 13, 'chitrai': 13,
+        'swati': 14,
+        'vishakha': 15, 'vishaka': 15, 'visaka': 15, 'vishakam': 15,
+        'anuradha': 16, 'anusam': 16,
+        'jyeshtha': 17, 'jyeshta': 17, 'kethai': 17,
+        'mula': 18,
+        'purvaashadha': 19, 'purva ashadha': 19, 'poorva ashadha': 19, 'puradam': 19,
+        'uttaraashadha': 20, 'uttara ashadha': 20, 'uthiradam': 20,
+        'shravana': 21, 'sravana': 21, 'tiruvonam': 21, 'sravanam': 21,
+        'dhanishta': 22, 'dhanista': 22, 'avittom': 22,
+        'shatabhisha': 23, 'satabhisha': 23, 'sadayam': 23, 'shathabhisha': 23,
+        'purvabhadrapada': 24, 'poorva bhadrapada': 24, 'purvabhadra': 24, 'purattathi': 24,
+        'uttarabhadrapada': 25, 'uttara bhadrapada': 25, 'uttarabhadra': 25, 'உத்தரட்டாதி': 25,
+        'revati': 26,
+      };
+
+      if (aliases.containsKey(s)) {
+        return aliases[s]!;
+      }
+    }
+    return 0;
+  }
+
   static const List<String> rasiNamesTa = [
     'மேஷம்',
     'ரிஷபம்',
@@ -855,60 +943,225 @@ class PoruthamCalculator {
   // ---------------------------------------------------------------------------
   // 9. Rajju Porutham (ரஜ்ஜுப் பொருத்தம்) - CRITICAL
   // ---------------------------------------------------------------------------
-  static PoruthamItem _calculateRajjuPorutham(int femaleStar, int maleStar) {
-    final femaleRajju = _getRajju(femaleStar);
-    final maleRajju = _getRajju(maleStar);
-    final fName = _getStarNameTa(femaleStar);
-    final mName = _getStarNameTa(maleStar);
+  static const Map<int, ({RajjuGroup group, RajjuDirection direction})> _rajjuData = {
+    // 1. Shirasu (Head) - No direction: Mrigashirsham (4), Chithirai (13), Avittam (22)
+    4: (group: RajjuGroup.shirasu, direction: RajjuDirection.none),
+    13: (group: RajjuGroup.shirasu, direction: RajjuDirection.none),
+    22: (group: RajjuGroup.shirasu, direction: RajjuDirection.none),
 
-    final bool matched = (femaleRajju != maleRajju);
+    // 2. Kanda (Neck) - Eru (Ascending): Rohini (3), Hastham (12), Thiruvonam (21)
+    3: (group: RajjuGroup.kanda, direction: RajjuDirection.eru),
+    12: (group: RajjuGroup.kanda, direction: RajjuDirection.eru),
+    21: (group: RajjuGroup.kanda, direction: RajjuDirection.eru),
 
-    final desc = matched
-        ? 'பெண் நட்சத்திரம் ($fName - ${_rajjuNameTa(femaleRajju)} ரஜ்ஜு) மற்றும் ஆண் நட்சத்திரம் ($mName - ${_rajjuNameTa(maleRajju)} ரஜ்ஜு) வெவ்வேறு ரஜ்ஜுவில் அமைவதால் தீர்க்க சுமங்கலி யோகம் உண்டு.'
-        : 'இருவரது நட்சத்திரங்களும் ஒரே ரஜ்ஜுவில் (${_rajjuNameTa(femaleRajju)} ரஜ்ஜு) அமைவதால் ரஜ்ஜு தோஷம் உள்ளது. இது பொருத்தமற்றது.';
+    // 3. Kanda (Neck) - Irangu (Descending): Thiruvathirai (5), Swathi (14), Sathayam (23)
+    5: (group: RajjuGroup.kanda, direction: RajjuDirection.irangu),
+    14: (group: RajjuGroup.kanda, direction: RajjuDirection.irangu),
+    23: (group: RajjuGroup.kanda, direction: RajjuDirection.irangu),
+
+    // 4. Udara (Stomach) - Eru (Ascending): Karthigai (2), Uthiram (11), Uthiradam (20)
+    2: (group: RajjuGroup.udara, direction: RajjuDirection.eru),
+    11: (group: RajjuGroup.udara, direction: RajjuDirection.eru),
+    20: (group: RajjuGroup.udara, direction: RajjuDirection.eru),
+
+    // 5. Udara (Stomach) - Irangu (Descending): Punarpoosam (6), Visakam (15), Poorattathi (24)
+    6: (group: RajjuGroup.udara, direction: RajjuDirection.irangu),
+    15: (group: RajjuGroup.udara, direction: RajjuDirection.irangu),
+    24: (group: RajjuGroup.udara, direction: RajjuDirection.irangu),
+
+    // 6. Thodai (Thigh) - Eru (Ascending): Bharani (1), Pooram (10), Pooradam (19)
+    1: (group: RajjuGroup.thodai, direction: RajjuDirection.eru),
+    10: (group: RajjuGroup.thodai, direction: RajjuDirection.eru),
+    19: (group: RajjuGroup.thodai, direction: RajjuDirection.eru),
+
+    // 7. Thodai (Thigh) - Irangu (Descending): Poosam (7), Anusham (16), Uthirattathi (25)
+    7: (group: RajjuGroup.thodai, direction: RajjuDirection.irangu),
+    16: (group: RajjuGroup.thodai, direction: RajjuDirection.irangu),
+    25: (group: RajjuGroup.thodai, direction: RajjuDirection.irangu),
+
+    // 8. Paadha (Foot) - Eru (Ascending): Ashwini (0), Magam (9), Moolam (18)
+    0: (group: RajjuGroup.paadha, direction: RajjuDirection.eru),
+    9: (group: RajjuGroup.paadha, direction: RajjuDirection.eru),
+    18: (group: RajjuGroup.paadha, direction: RajjuDirection.eru),
+
+    // 9. Paadha (Foot) - Irangu (Descending): Ayilyam (8), Kettai (17), Revathi (26)
+    8: (group: RajjuGroup.paadha, direction: RajjuDirection.irangu),
+    17: (group: RajjuGroup.paadha, direction: RajjuDirection.irangu),
+    26: (group: RajjuGroup.paadha, direction: RajjuDirection.irangu),
+  };
+
+  static String getRajjuGroupNameEn(RajjuGroup g) {
+    switch (g) {
+      case RajjuGroup.shirasu:
+        return 'Shirasu (Head)';
+      case RajjuGroup.kanda:
+        return 'Kanda (Neck)';
+      case RajjuGroup.udara:
+        return 'Udara (Stomach)';
+      case RajjuGroup.thodai:
+        return 'Thodai (Thigh)';
+      case RajjuGroup.paadha:
+        return 'Paadha (Foot)';
+    }
+  }
+
+  static String getRajjuGroupNameTa(RajjuGroup g) {
+    switch (g) {
+      case RajjuGroup.shirasu:
+        return 'சிரசு (தலை)';
+      case RajjuGroup.kanda:
+        return 'கண்டம் (கழுத்து)';
+      case RajjuGroup.udara:
+        return 'உதரம் (வயிறு)';
+      case RajjuGroup.thodai:
+        return 'தொடை (கடி)';
+      case RajjuGroup.paadha:
+        return 'பாதம் (பதம்)';
+    }
+  }
+
+  static String getRajjuDirectionNameEn(RajjuDirection d) {
+    switch (d) {
+      case RajjuDirection.none:
+        return 'No direction';
+      case RajjuDirection.eru:
+        return 'Eru (Ascending)';
+      case RajjuDirection.irangu:
+        return 'Irangu (Descending)';
+    }
+  }
+
+  static String getRajjuDirectionNameTa(RajjuDirection d) {
+    switch (d) {
+      case RajjuDirection.none:
+        return 'திசை இல்லை';
+      case RajjuDirection.eru:
+        return 'ஏறு';
+      case RajjuDirection.irangu:
+        return 'இறங்கு';
+    }
+  }
+
+  static RajjuClassification getRajjuClassification(dynamic star) {
+    final int idx = resolveNakshatraIndex(star);
+    final data = _rajjuData[idx] ?? (group: RajjuGroup.paadha, direction: RajjuDirection.eru);
+    return RajjuClassification(
+      starIndex: idx,
+      starNameTa: _getStarNameTa(idx),
+      starNameEn: nakshatraNamesEn[idx],
+      group: data.group,
+      direction: data.direction,
+      groupNameEn: getRajjuGroupNameEn(data.group),
+      groupNameTa: getRajjuGroupNameTa(data.group),
+      directionNameEn: getRajjuDirectionNameEn(data.direction),
+      directionNameTa: getRajjuDirectionNameTa(data.direction),
+    );
+  }
+
+  static RajjuMatchResult matchRajju(dynamic femaleStar, dynamic maleStar) {
+    final fClass = getRajjuClassification(femaleStar);
+    final mClass = getRajjuClassification(maleStar);
+
+    // Rule D: Shirasu Rajju
+    // All three Shirasu Nakshatras belong to the same Rajju group.
+    // Shirasu has no Eru/Irangu direction.
+    // If both bride and groom belong to Shirasu Rajju, return NOT MATCHED.
+    // Do not apply the opposite-direction exception to Shirasu Rajju.
+    if (fClass.group == RajjuGroup.shirasu && mClass.group == RajjuGroup.shirasu) {
+      return RajjuMatchResult.notMatched;
+    }
+
+    // Rule A: Different Rajju groups -> MATCH
+    if (fClass.group != mClass.group) {
+      return RajjuMatchResult.matched;
+    }
+
+    // Rule B: Same Rajju group, opposite directions -> EXCELLENT MATCH ("Uthamam")
+    final isOpposite = (fClass.direction == RajjuDirection.eru && mClass.direction == RajjuDirection.irangu) ||
+        (fClass.direction == RajjuDirection.irangu && mClass.direction == RajjuDirection.eru);
+    if (isOpposite) {
+      return RajjuMatchResult.uthamam;
+    }
+
+    // Rule C: Same Rajju group, same directions (both Eru or both Irangu) -> NOT MATCHED
+    return RajjuMatchResult.notMatched;
+  }
+
+  static PoruthamItem calculateRajjuPorutham(dynamic femaleStar, dynamic maleStar) {
+    final fClass = getRajjuClassification(femaleStar);
+    final mClass = getRajjuClassification(maleStar);
+    final matchResult = matchRajju(femaleStar, maleStar);
+
+    final fStarTa = fClass.starNameTa;
+    final fStarEn = fClass.starNameEn;
+    final mStarTa = mClass.starNameTa;
+    final mStarEn = mClass.starNameEn;
+
+    // Bride Tag Display: e.g. "Rohini (Kanda - Eru)" or "Mrigashirsham (Shirasu)"
+    final String fTag = fClass.isShirasu
+        ? '$fStarTa ($fStarEn) • ${fClass.groupNameEn}'
+        : '$fStarTa ($fStarEn) • ${fClass.groupNameEn} - ${fClass.directionNameEn}';
+
+    // Groom Tag Display
+    final String mTag = mClass.isShirasu
+        ? '$mStarTa ($mStarEn) • ${mClass.groupNameEn}'
+        : '$mStarTa ($mStarEn) • ${mClass.groupNameEn} - ${mClass.directionNameEn}';
+
+    PoruthamStatus status;
+    String customStatusText;
+    String metricTag;
+    String desc;
+
+    switch (matchResult) {
+      case RajjuMatchResult.matched: // Rule A
+        status = PoruthamStatus.matched;
+        customStatusText = 'Matched';
+        metricTag = 'வெவ்வேறு ரஜ்ஜு (Different Rajju)';
+        desc = 'பெண் நட்சத்திரம்: $fStarTa ($fStarEn - ${fClass.displayEn}), ஆண் நட்சத்திரம்: $mStarTa ($mStarEn - ${mClass.displayEn}). இருவரது ரஜ்ஜு பிரிவுகளும் வெவ்வேறாக அமைவதால் ரஜ்ஜு பொருத்தம் சிறப்பாகப் பொருந்தும் (Matched). தீர்க்க சுமங்கலி யோகம் உண்டாகும்.';
+        break;
+
+      case RajjuMatchResult.uthamam: // Rule B
+        status = PoruthamStatus.uthamam;
+        customStatusText = 'Uthamam';
+        metricTag = 'ஒரே ரஜ்ஜு - எதிர் திசைகள் (Uthamam)';
+        desc = 'பெண் நட்சத்திரம்: $fStarTa ($fStarEn - ${fClass.displayEn}), ஆண் நட்சத்திரம்: $mStarTa ($mStarEn - ${mClass.displayEn}). இருவரும் ஒரே ${fClass.groupNameTa} (${fClass.groupNameEn}) பிரிவில் அமைந்தாலும், பெண் ${fClass.directionNameTa} (${fClass.directionNameEn}) மற்றும் ஆண் ${mClass.directionNameTa} (${mClass.directionNameEn}) என எதிர் திசைகளில் அமைவதால் ரஜ்ஜு பொருத்தம் உத்தமம் (Uthamam).';
+        break;
+
+      case RajjuMatchResult.notMatched:
+        status = PoruthamStatus.notMatched;
+        customStatusText = 'Not Matched';
+        if (fClass.isShirasu && mClass.isShirasu) {
+          // Rule D
+          metricTag = 'சிரசு ரஜ்ஜு (Shirasu - Not Matched)';
+          desc = 'பெண் நட்சத்திரம்: $fStarTa ($fStarEn), ஆண் நட்சத்திரம்: $mStarTa ($mStarEn). இருவரது நட்சத்திரங்களும் சிரசு (Shirasu - Head) ரஜ்ஜுவில் அமைவதால் ரஜ்ஜு தோஷம் உள்ளது. சிரசு ரஜ்ஜுவுக்கு திசை விலக்கு கிடையாது என்பதால் பொருத்தம் இல்லை (Not Matched).';
+        } else {
+          // Rule C
+          metricTag = 'ஒரே ரஜ்ஜு - ஒரே திசை (Not Matched)';
+          desc = 'பெண் நட்சத்திரம்: $fStarTa ($fStarEn - ${fClass.displayEn}), ஆண் நட்சத்திரம்: $mStarTa ($mStarEn - ${mClass.displayEn}). இருவரும் ஒரே ${fClass.groupNameTa} (${fClass.groupNameEn}) பிரிவில் ஒரே திசையில் (${fClass.directionNameTa} / ${fClass.directionNameEn}) அமைவதால் ரஜ்ஜு தோஷம் உண்டாகிறது (Not Matched).';
+        }
+        break;
+    }
 
     return PoruthamItem(
       id: 'rajju',
       nameTa: 'ரஜ்ஜுப் பொருத்தம்',
       nameEn: 'Rajju Porutham',
-      status: matched ? PoruthamStatus.matched : PoruthamStatus.notMatched,
+      status: status,
       descriptionTa: desc,
-      femaleInfoTa: 'பெண்: $fName (${_rajjuNameTa(femaleRajju)})',
-      maleInfoTa: 'ஆண்: $mName (${_rajjuNameTa(maleRajju)})',
-      metricInfoTa: matched ? 'வெவ்வேறு ரஜ்ஜு' : 'ஒரே ரஜ்ஜு (தோஷம்)',
+      femaleInfoTa: 'பெண்: $fTag',
+      maleInfoTa: 'ஆண்: $mTag',
+      metricInfoTa: metricTag,
+      customStatusText: customStatusText,
     );
   }
 
-  static int _getRajju(int starIndex) {
-    // 0: Shiro (Head), 1: Kanta (Neck), 2: Nabhi (Navel), 3: Kati (Thigh), 4: Pada (Foot)
-    const shiro = {4, 13, 22};
-    const kanta = {3, 5, 14, 15, 20, 21};
-    const nabhi = {2, 6, 11, 19, 25};
-    const kati = {1, 7, 10, 18, 24};
-
-    if (shiro.contains(starIndex)) return 0;
-    if (kanta.contains(starIndex)) return 1;
-    if (nabhi.contains(starIndex)) return 2;
-    if (kati.contains(starIndex)) return 3;
-    return 4; // Pada
+  static PoruthamItem _calculateRajjuPorutham(int femaleStar, int maleStar) {
+    return calculateRajjuPorutham(femaleStar, maleStar);
   }
 
-  static String _rajjuNameTa(int rajju) {
-    switch (rajju) {
-      case 0:
-        return 'சிரோ (தலை)';
-      case 1:
-        return 'கண்ட (கழுத்து)';
-      case 2:
-        return 'நாபி (விறு)';
-      case 3:
-        return 'கடி (தொடை)';
-      case 4:
-        return 'பாத (பதம்)';
-      default:
-        return '';
-    }
-  }
+  static int getRajju(int starIndex) => getRajjuClassification(starIndex).group.index;
+
+  static String rajjuNameTa(int rajju) => getRajjuGroupNameTa(RajjuGroup.values[rajju % 5]);
 
   // ---------------------------------------------------------------------------
   // 10. Vedha Porutham (வேதைப் பொருத்தம்)

@@ -5,6 +5,11 @@ import '../models/jamakkol_planet_models.dart';
 
 /// ORIGINAL South Indian Style Jamakkol Prasannam Rasi Chart
 /// Features 4x4 inner Rasi grid and 8 Jamakkol Outer Planets on outer ring
+/// Perfectly aligned matching reference layout:
+/// - Rasi name at top-left
+/// - House number from Udayam at bottom-right
+/// - Centered planetary information inside each cell
+/// - Outer planet pills along top, right (horizontal), bottom, left (horizontal)
 class JamakkolChartWidget extends StatelessWidget {
   final JamakkolChartState state;
   final bool isTamil;
@@ -35,7 +40,9 @@ class JamakkolChartWidget extends StatelessWidget {
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
         final chartSize = availableWidth.clamp(320.0, 680.0);
-        const double outerBorderPadding = 36.0;
+        final double outerBorderPadding = chartSize < 380.0
+            ? 44.0
+            : (chartSize < 480.0 ? 50.0 : 54.0);
         final double innerGridSize = chartSize - (outerBorderPadding * 2);
 
         return Center(
@@ -152,114 +159,112 @@ class JamakkolChartWidget extends StatelessWidget {
           color: cellBgColor,
           border: Border.all(color: const Color(0xFFFFD700).withValues(alpha: 0.35), width: 0.8),
         ),
-        padding: const EdgeInsets.all(3.0),
+        padding: const EdgeInsets.all(2.0),
         child: Stack(
           children: [
-            // Rasi Name (Top Left)
+            // Rasi Name (Top-Left)
             Positioned(
-              left: 2,
-              top: 1,
+              left: 3,
+              top: 2,
               child: Text(
                 rasiName,
                 style: TextStyle(
                   color: isUdayam
                       ? const Color(0xFF93C5FD)
-                      : (isArudam ? const Color(0xFF6EE7B7) : Colors.white70),
-                  fontSize: cellSize < 85 ? 9.5 : 11,
+                      : (isArudam
+                          ? const Color(0xFF6EE7B7)
+                          : (isKavippu ? const Color(0xFFFCA5A5) : Colors.white70)),
+                  fontSize: cellSize < 75 ? 8.5 : (cellSize < 90 ? 9.5 : 11.0),
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
 
-            // House Number relative to Udayam (Top Right)
+            // House Number relative to Udayam (Bottom-Right, matching Reference layout)
             Positioned(
-              right: 2,
-              top: 1,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0.5),
-                decoration: BoxDecoration(
+              right: 3,
+              bottom: 2,
+              child: Text(
+                '$houseNum',
+                style: TextStyle(
                   color: houseNum == 1
-                      ? const Color(0xFF3B82F6)
+                      ? const Color(0xFF60A5FA)
                       : (houseNum == 5 || houseNum == 9
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFF334155)),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(
-                  '$houseNum',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                  ),
+                          ? const Color(0xFF34D399)
+                          : Colors.white38),
+                  fontSize: cellSize < 75 ? 8.5 : 9.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
 
             // Planets & Special Points Content (Centered, scaled to never clip)
             Positioned.fill(
-              top: 14,
-              left: 1,
-              right: 1,
-              bottom: 2,
+              top: 13,
+              bottom: 13,
+              left: 2,
+              right: 2,
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.center,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: cellSize - 2),
+                    constraints: BoxConstraints(maxWidth: cellSize - 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Special 3 Pillars
-                        Wrap(
-                          spacing: 2,
-                          runSpacing: 1,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            if (isUdayam)
-                              _buildPillarBadge(
-                                label: isTamil ? 'உத' : 'UDY',
-                                degree: state.udayam.formattedDms,
-                                bgColor: const Color(0xFF2563EB),
-                              ),
-                            if (isArudam)
-                              _buildPillarBadge(
-                                label: isTamil ? 'ஆரு' : 'ARD',
-                                degree: state.arudam.formattedDms,
-                                bgColor: const Color(0xFF059669),
-                              ),
-                            if (isKavippu)
-                              _buildPillarBadge(
-                                label: isTamil ? 'கவி' : 'KAV',
-                                degree: state.kavippu.formattedDms,
-                                bgColor: const Color(0xFFDC2626),
-                              ),
-                          ],
-                        ),
+                        if (isUdayam || isArudam || isKavippu)
+                          Wrap(
+                            spacing: 2,
+                            runSpacing: 1,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              if (isUdayam)
+                                _buildPillarBadge(
+                                  label: isTamil ? 'உத' : 'UDY',
+                                  degree: state.udayam.formattedDms,
+                                  bgColor: const Color(0xFF2563EB),
+                                ),
+                              if (isArudam)
+                                _buildPillarBadge(
+                                  label: isTamil ? 'ஆரு' : 'ARD',
+                                  degree: state.arudam.formattedDms,
+                                  bgColor: const Color(0xFF059669),
+                                ),
+                              if (isKavippu)
+                                _buildPillarBadge(
+                                  label: isTamil ? 'கவி' : 'KAV',
+                                  degree: state.kavippu.formattedDms,
+                                  bgColor: const Color(0xFFDC2626),
+                                ),
+                            ],
+                          ),
 
                         // Upagrahas & Special Points (Mandi, Mrityu, Ra.Ka, Emakandam, Lagna)
-                        Wrap(
-                          spacing: 2,
-                          runSpacing: 1,
-                          alignment: WrapAlignment.center,
-                          children: specialPoints
-                              .where((pt) =>
-                                  pt.type != SpecialPointType.udayam &&
-                                  pt.type != SpecialPointType.arudam &&
-                                  pt.type != SpecialPointType.kavippu)
-                              .map((u) => _buildUpagrahaBadge(u))
-                              .toList(),
-                        ),
+                        if (specialPoints.isNotEmpty)
+                          Wrap(
+                            spacing: 2,
+                            runSpacing: 1,
+                            alignment: WrapAlignment.center,
+                            children: specialPoints
+                                .where((pt) =>
+                                    pt.type != SpecialPointType.udayam &&
+                                    pt.type != SpecialPointType.arudam &&
+                                    pt.type != SpecialPointType.kavippu)
+                                .map((u) => _buildUpagrahaBadge(u))
+                                .toList(),
+                          ),
 
                         // Gocharam / Transit Planets
-                        Wrap(
-                          spacing: 2,
-                          runSpacing: 1,
-                          alignment: WrapAlignment.center,
-                          children: gocharamPlanets.map((tp) => _buildTransitPlanetBadge(tp)).toList(),
-                        ),
+                        if (gocharamPlanets.isNotEmpty)
+                          Wrap(
+                            spacing: 2,
+                            runSpacing: 1,
+                            alignment: WrapAlignment.center,
+                            children: gocharamPlanets.map((tp) => _buildTransitPlanetBadge(tp)).toList(),
+                          ),
                       ],
                     ),
                   ),
@@ -276,7 +281,7 @@ class JamakkolChartWidget extends StatelessWidget {
   Widget _buildCenterDashboard(double centerSize) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1120).withValues(alpha: 0.92),
+        color: const Color(0xFF0B1120).withValues(alpha: 0.94),
         border: Border.all(color: const Color(0xFFFFD700).withValues(alpha: 0.5), width: 1.0),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -293,127 +298,127 @@ class JamakkolChartWidget extends StatelessWidget {
               children: [
                 // Title
                 Text(
-            isTamil ? 'ஜாமக்கோள் பிரசன்னம்' : 'JAMAKKOL PRASANNAM',
-            style: const TextStyle(
-              color: Color(0xFFFFD700),
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-              letterSpacing: 0.5,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 3),
+                  isTamil ? 'ஜாமக்கோள் பிரசன்னம்' : 'JAMAKKOL PRASANNAM',
+                  style: const TextStyle(
+                    color: Color(0xFFFFD700),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    letterSpacing: 0.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 3),
 
-          // Location & Date & Tamil Month
-          Text(
-            '${state.location.name} • ${state.tamilMonth.isNotEmpty ? "${state.tamilMonth} • " : ""}${_formatShortTime(state.queryDateTime)}',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
+                // Location & Date & Tamil Month
+                Text(
+                  '${state.location.name} • ${state.tamilMonth.isNotEmpty ? "${state.tamilMonth} • " : ""}${_formatShortTime(state.queryDateTime)}',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+
+                // Active Jamam Banner
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF9333EA), Color(0xFF4F46E5)],
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    isTamil
+                        ? '${state.currentJamam.displayNameTa} [${state.currentJamam.rulingPlanetTa}]'
+                        : '${state.currentJamam.displayNameEn} [${state.currentJamam.rulingPlanetEn}]',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 8.5,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: 5),
+
+                // Quick summary of 3 Pillars
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildMiniStatus(
+                      label: isTamil ? 'உதயம்' : 'Udayam',
+                      sign: isTamil ? state.udayam.rasiNameTa : state.udayam.rasiNameEn,
+                      deg: '★ ${state.udayam.nakshatraTa}-${state.udayam.pada}',
+                      color: const Color(0xFF60A5FA),
+                    ),
+                    _buildMiniStatus(
+                      label: isTamil ? 'ஆருடம்' : 'Arudam',
+                      sign: isTamil ? state.arudam.rasiNameTa : state.arudam.rasiNameEn,
+                      deg: '★ ${state.arudam.nakshatraTa}-${state.arudam.pada}',
+                      color: const Color(0xFF34D399),
+                    ),
+                    _buildMiniStatus(
+                      label: isTamil ? 'கவிப்பு' : 'Kavippu',
+                      sign: isTamil ? state.kavippu.rasiNameTa : state.kavippu.rasiNameEn,
+                      deg: '★ ${state.kavippu.nakshatraTa}-${state.kavippu.pada}',
+                      color: const Color(0xFFF87171),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 3),
+                // Quick summary of Jamakkol Points: Ra.Ka, Emakandam, Mridyu
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _buildMiniStatus(
+                      label: isTamil ? 'ரா.கா' : 'Ra.Ka',
+                      sign: isTamil
+                          ? AstrologyCalculator.rasiNamesTa[state.rahuKalamRasi]
+                          : AstrologyCalculator.rasiNamesEn[state.rahuKalamRasi],
+                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.rahuKaalam, orElse: () => state.udayam).formattedDms,
+                      color: const Color(0xFFC084FC),
+                    ),
+                    _buildMiniStatus(
+                      label: isTamil ? 'எம' : 'Emakandam',
+                      sign: isTamil
+                          ? AstrologyCalculator.rasiNamesTa[state.emakandamRasi]
+                          : AstrologyCalculator.rasiNamesEn[state.emakandamRasi],
+                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.yamakandam, orElse: () => state.udayam).formattedDms,
+                      color: const Color(0xFFFB923C),
+                    ),
+                    _buildMiniStatus(
+                      label: isTamil ? 'மிரு' : 'Mridyu',
+                      sign: isTamil
+                          ? AstrologyCalculator.rasiNamesTa[state.mridyuRasi]
+                          : AstrologyCalculator.rasiNamesEn[state.mridyuRasi],
+                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.mrityu, orElse: () => state.udayam).formattedDms,
+                      color: const Color(0xFFFB7185),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 3),
+                // Sunrise & Sunset info
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    isTamil
+                        ? 'சூரிய உதயம்: ${_formatShortTime(state.sunrise)} | அஸ்தமனம்: ${_formatShortTime(state.sunset)}'
+                        : 'Sunrise: ${_formatShortTime(state.sunrise)} | Sunset: ${_formatShortTime(state.sunset)}',
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 8,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-
-          // Active Jamam Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF9333EA), Color(0xFF4F46E5)],
-              ),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              isTamil
-                  ? '${state.currentJamam.displayNameTa} [${state.currentJamam.rulingPlanetTa}]'
-                  : '${state.currentJamam.displayNameEn} [${state.currentJamam.rulingPlanetEn}]',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 8.5,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 5),
-
-          // Quick summary of 3 Pillars
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildMiniStatus(
-                label: isTamil ? 'உதயம்' : 'Udayam',
-                sign: isTamil ? state.udayam.rasiNameTa : state.udayam.rasiNameEn,
-                deg: '★ ${state.udayam.nakshatraTa}-${state.udayam.pada}',
-                color: const Color(0xFF60A5FA),
-              ),
-              _buildMiniStatus(
-                label: isTamil ? 'ஆருடம்' : 'Arudam',
-                sign: isTamil ? state.arudam.rasiNameTa : state.arudam.rasiNameEn,
-                deg: '★ ${state.arudam.nakshatraTa}-${state.arudam.pada}',
-                color: const Color(0xFF34D399),
-              ),
-              _buildMiniStatus(
-                label: isTamil ? 'கவிப்பு' : 'Kavippu',
-                sign: isTamil ? state.kavippu.rasiNameTa : state.kavippu.rasiNameEn,
-                deg: '★ ${state.kavippu.nakshatraTa}-${state.kavippu.pada}',
-                color: const Color(0xFFF87171),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 3),
-          // Quick summary of Jamakkol Points: Ra.Ka, Emakandam, Mridyu
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildMiniStatus(
-                label: isTamil ? 'ரா.கா' : 'Ra.Ka',
-                sign: isTamil
-                    ? AstrologyCalculator.rasiNamesTa[state.rahuKalamRasi]
-                    : AstrologyCalculator.rasiNamesEn[state.rahuKalamRasi],
-                deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.rahuKaalam, orElse: () => state.udayam).formattedDms,
-                color: const Color(0xFFC084FC),
-              ),
-              _buildMiniStatus(
-                label: isTamil ? 'எம' : 'Emakandam',
-                sign: isTamil
-                    ? AstrologyCalculator.rasiNamesTa[state.emakandamRasi]
-                    : AstrologyCalculator.rasiNamesEn[state.emakandamRasi],
-                deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.yamakandam, orElse: () => state.udayam).formattedDms,
-                color: const Color(0xFFFB923C),
-              ),
-              _buildMiniStatus(
-                label: isTamil ? 'மிரு' : 'Mridyu',
-                sign: isTamil
-                    ? AstrologyCalculator.rasiNamesTa[state.mridyuRasi]
-                    : AstrologyCalculator.rasiNamesEn[state.mridyuRasi],
-                deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.mrityu, orElse: () => state.udayam).formattedDms,
-                color: const Color(0xFFFB7185),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 3),
-          // Sunrise & Sunset info
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              isTamil
-                  ? 'சூரிய உதயம்: ${_formatShortTime(state.sunrise)} | அஸ்தமனம்: ${_formatShortTime(state.sunset)}'
-                  : 'Sunrise: ${_formatShortTime(state.sunrise)} | Sunset: ${_formatShortTime(state.sunset)}',
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 8,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-    ),
-    ),
     );
   }
 
@@ -433,77 +438,85 @@ class JamakkolChartWidget extends StatelessWidget {
     );
   }
 
-  /// Builds the 8 Jamakkol Outer Planets around the 4 borders
+  /// Builds the 8 Jamakkol Outer Planets around the 4 borders:
+  /// - Top border: horizontal rectangle badges above Meenam (col 0), Mesham (col 1), Mithunam (col 3)
+  /// - Right border: horizontal rectangle badge beside Katakam (row 1)
+  /// - Bottom border: horizontal rectangle badges below Dhanusu (col 0), Thulaam (col 2), Kanni (col 3)
+  /// - Left border: horizontal rectangle badge beside Makaram (row 2)
+  /// All badges are in horizontal position with rectangular shape.
+  /// Uses sector grouping so pills never touch or overlap.
+  /// If badges exceed boundaries, FittedBox automatically scales down to fit without clipping or overflow.
   List<Widget> _buildOuterPlanetBadges(double chartSize, double padding, double innerGridSize) {
     final List<Widget> widgets = [];
     final cellSize = innerGridSize / 4.0;
-    final Map<String, int> cellBadgeCount = {};
 
+    // Group outer planets by sector to prevent any overlap
+    final Map<String, List<JamakkolPlanet>> sectorMap = {};
     for (final jp in state.jamakkolPlanets) {
-      final cellKey = '${jp.borderSide}_${jp.gridCol}_${jp.gridRow}';
-      final int badgeIndex = cellBadgeCount[cellKey] ?? 0;
-      cellBadgeCount[cellKey] = badgeIndex + 1;
+      final key = '${jp.borderSide}_${jp.gridCol}_${jp.gridRow}';
+      sectorMap.putIfAbsent(key, () => []).add(jp);
+    }
 
-      final double offset = badgeIndex * 26.0;
+    for (final entry in sectorMap.entries) {
+      final parts = entry.key.split('_');
+      final int borderSide = int.parse(parts[0]);
+      final int col = int.parse(parts[1]);
+      final int row = int.parse(parts[2]);
+      final List<JamakkolPlanet> planets = entry.value;
 
       double left = 0;
       double top = 0;
+      double width = 0;
+      double height = 0;
 
-      // Position along the top, right, bottom, left outer margins
-      switch (jp.borderSide) {
+      switch (borderSide) {
         case 0: // Top border
-          left = padding + (jp.gridCol * cellSize) + (cellSize * 0.05) + offset;
-          top = 4.0;
+          left = padding + (col * cellSize);
+          top = 2.0;
+          width = cellSize;
+          height = padding - 4.0;
           break;
-        case 1: // Right border
+        case 1: // Right border (horizontal position)
           left = chartSize - padding + 2.0;
-          top = padding + (jp.gridRow * cellSize) + (cellSize * 0.1) + offset;
+          top = padding + (row * cellSize);
+          width = padding - 4.0;
+          height = cellSize;
           break;
         case 2: // Bottom border
-          left = padding + (jp.gridCol * cellSize) + (cellSize * 0.05) + offset;
-          top = chartSize - padding + 4.0;
+          left = padding + (col * cellSize);
+          top = chartSize - padding + 2.0;
+          width = cellSize;
+          height = padding - 4.0;
           break;
-        case 3: // Left border
+        case 3: // Left border (horizontal position)
         default:
-          left = 4.0;
-          top = padding + (jp.gridRow * cellSize) + (cellSize * 0.1) + offset;
+          left = 2.0;
+          top = padding + (row * cellSize);
+          width = padding - 4.0;
+          height = cellSize;
           break;
       }
 
-      final isCurrentLord = jp.isCurrentJamamLord;
+      final content = planets.length == 1
+          ? _buildOuterPlanetPill(planets.first)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: planets.map((p) => _buildOuterPlanetPill(p)).toList(),
+            );
 
       widgets.add(
         Positioned(
           left: left,
           top: top,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            decoration: BoxDecoration(
-              color: isCurrentLord
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFF1E293B).withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: isCurrentLord ? const Color(0xFFFFD700) : const Color(0xFF64748B),
-                width: isCurrentLord ? 1.5 : 0.8,
-              ),
-              boxShadow: isCurrentLord
-                  ? [
-                      BoxShadow(
-                        color: const Color(0xFFFFD700).withValues(alpha: 0.5),
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      )
-                    ]
-                  : null,
-            ),
-            child: Text(
-              '${isTamil ? jp.shortTa : jp.shortEn} ${_formatOuterPlanetDegree(jp)}',
-              style: TextStyle(
-                color: isCurrentLord ? Colors.black : const Color(0xFFFDE68A),
-                fontSize: 8.5,
-                fontWeight: FontWeight.bold,
-              ),
+          width: width,
+          height: height,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.center,
+              child: content,
             ),
           ),
         ),
@@ -511,6 +524,44 @@ class JamakkolChartWidget extends StatelessWidget {
     }
 
     return widgets;
+  }
+
+  Widget _buildOuterPlanetPill(JamakkolPlanet jp) {
+    final isCurrentLord = jp.isCurrentJamamLord;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 1.0, horizontal: 1.0),
+      padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 2.0),
+      decoration: BoxDecoration(
+        color: isCurrentLord
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFF1E293B).withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(
+          color: isCurrentLord ? const Color(0xFFFFD700) : const Color(0xFF64748B),
+          width: isCurrentLord ? 1.4 : 0.8,
+        ),
+        boxShadow: isCurrentLord
+            ? [
+                BoxShadow(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.45),
+                  blurRadius: 5,
+                  spreadRadius: 1,
+                )
+              ]
+            : null,
+      ),
+      child: Text(
+        '${isTamil ? jp.shortTa : jp.shortEn} ${_formatOuterPlanetDegree(jp)}',
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          color: isCurrentLord ? Colors.black : const Color(0xFFFDE68A),
+          fontSize: 8.0,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.1,
+        ),
+      ),
+    );
   }
 
   String _formatOuterPlanetDegree(JamakkolPlanet jp) {
@@ -526,8 +577,8 @@ class JamakkolChartWidget extends StatelessWidget {
     required Color bgColor,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 0.5),
-      padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 0.5),
+      margin: const EdgeInsets.symmetric(vertical: 0.5, horizontal: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 0.8),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(3),
@@ -606,8 +657,8 @@ class JamakkolChartWidget extends StatelessWidget {
         : (m >= 60 ? "${d + 1}°" : "$d° ${m.toString().padLeft(2, '0')}'");
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 0.5),
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
+      margin: const EdgeInsets.symmetric(vertical: 0.5, horizontal: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.6),
       decoration: BoxDecoration(
         color: const Color(0xFF0F766E).withValues(alpha: 0.75),
         borderRadius: BorderRadius.circular(2.5),

@@ -133,4 +133,35 @@ void main() {
     expect(find.byType(JamakkolHomeScreen), findsOneWidget);
     expect(find.text('ஜாமக்கோள் பிரசன்னம்'), findsAtLeastNWidgets(1));
   });
+
+  testWidgets('JamakkolChartWidget outer planet badges are rectangular and horizontally oriented', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: JamakkolChartWidget(state: chartState, isTamil: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify no RotatedBox exists in JamakkolChartWidget (all side badges are horizontal)
+    expect(find.descendant(of: find.byType(JamakkolChartWidget), matching: find.byType(RotatedBox)), findsNothing);
+
+    // Verify outer planet containers have rectangular shape (BorderRadius.circular(3))
+    final containers = tester.widgetList<Container>(
+      find.descendant(of: find.byType(JamakkolChartWidget), matching: find.byType(Container)),
+    );
+    final badgeContainers = containers.where((c) {
+      final dec = c.decoration;
+      if (dec is BoxDecoration) {
+        return dec.borderRadius == BorderRadius.circular(3);
+      }
+      return false;
+    }).toList();
+
+    // Verify outer planet badges exist and use rectangular borders
+    expect(badgeContainers.isNotEmpty, isTrue);
+  });
 }

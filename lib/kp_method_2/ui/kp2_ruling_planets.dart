@@ -39,18 +39,55 @@ class KP2RulingPlanetsWidget extends StatelessWidget {
           // 1. Reference Table Layout (ஆளும் கிரகங்கள் Table)
           _buildReferenceTable(context),
 
+          if (rulingPlanets.transitAscendant != null &&
+              rulingPlanets.transitMoon != null) ...[
+            const SizedBox(height: 20),
+            const Divider(color: Colors.white24, height: 1),
+            const SizedBox(height: 16),
+
+            // 2. Complete Transit Ascendant & Transit Moon Details
+            _buildTransitDetailsSection(),
+          ],
+
+          if (rulingPlanets.birthAscendant != null &&
+              rulingPlanets.transitAscendant != null &&
+              rulingPlanets.birthMoon != null &&
+              rulingPlanets.transitMoon != null) ...[
+            const SizedBox(height: 20),
+            const Divider(color: Colors.white24, height: 1),
+            const SizedBox(height: 16),
+
+            // 3. Birth Ascendant vs Transit Ascendant Comparison Table
+            _buildComparisonTable(
+              title: 'பிறப்பு லக்னம் vs கோச்சார லக்னம் ஒப்பீடு (Birth vs Transit Ascendant)',
+              birth: rulingPlanets.birthAscendant!,
+              transit: rulingPlanets.transitAscendant!,
+              accentColor: Colors.tealAccent,
+            ),
+
+            const SizedBox(height: 18),
+
+            // 4. Birth Moon vs Transit Moon Comparison Table
+            _buildComparisonTable(
+              title: 'பிறப்பு சந்திரன் vs கோச்சார சந்திரன் ஒப்பீடு (Birth vs Transit Moon)',
+              birth: rulingPlanets.birthMoon!,
+              transit: rulingPlanets.transitMoon!,
+              accentColor: Colors.lightBlueAccent,
+            ),
+          ],
+
           const SizedBox(height: 20),
           const Divider(color: Colors.white24, height: 1),
           const SizedBox(height: 16),
 
-          // 2. Detailed 10 Position List (Cards)
+          // 5. Detailed 10 Position List (Cards)
           _buildDetailedPositionsList(),
 
           const SizedBox(height: 18),
           const Divider(color: Colors.white12, height: 1),
           const SizedBox(height: 16),
 
-          // 3. Deduplicated Unique Ruling Planets
+          // 6. Deduplicated Unique Ruling Planets
           _buildUniquePlanetsSection(),
         ],
       ),
@@ -59,12 +96,13 @@ class KP2RulingPlanetsWidget extends StatelessWidget {
 
   /// Builds the 6-column reference table exactly matching the user's reference image
   Widget _buildReferenceTable(BuildContext context) {
-    final String dateStr = birthData != null
-        ? DateFormat('dd-MM-yyyy').format(birthData!.date)
+    final activeTransit = rulingPlanets.transitData ?? birthData;
+    final String dateStr = activeTransit != null
+        ? DateFormat('dd-MM-yyyy').format(activeTransit.date)
         : DateFormat('dd-MM-yyyy').format(DateTime.now());
-    final String timeStr = birthData?.time ?? '08:49:22 AM';
-    final String placeStr = birthData?.place.isNotEmpty == true
-        ? birthData!.place
+    final String timeStr = activeTransit?.time ?? '08:49:22 AM';
+    final String placeStr = activeTransit?.place.isNotEmpty == true
+        ? activeTransit!.place
         : 'Chennai, Kundrathur';
 
     return Container(
@@ -267,6 +305,211 @@ class KP2RulingPlanetsWidget extends StatelessWidget {
         fontSize: 10.5,
         fontWeight: FontWeight.w600,
         color: Colors.black87,
+      ),
+    );
+  }
+
+  /// Complete Transit Ascendant & Transit Moon Details (8 attributes each)
+  Widget _buildTransitDetailsSection() {
+    final tAsc = rulingPlanets.transitAscendant!;
+    final tMoon = rulingPlanets.transitMoon!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'கோச்சார லக்னம் & சந்திரன் முழு விவரங்கள் (Transit Ascendant & Moon Details):',
+          style: GoogleFonts.notoSansTamil(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: AppColors.lightGold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _buildPointDetailsCard(
+          title: 'கோச்சார லக்னம் (Transit Ascendant)',
+          details: tAsc,
+          accentColor: Colors.tealAccent,
+        ),
+        const SizedBox(height: 12),
+        _buildPointDetailsCard(
+          title: 'கோச்சார சந்திரன் (Transit Moon)',
+          details: tMoon,
+          accentColor: Colors.lightBlueAccent,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPointDetailsCard({
+    required String title,
+    required KP2PointDetails details,
+    required Color accentColor,
+  }) {
+    final rows = [
+      ('ராசி (Rasi)', '${details.rasiNameTa} (${details.rasiNameEn}) — ${details.formattedDms}'),
+      ('நட்சத்திரம் (Nakshatra)', details.nakshatraNameTa),
+      ('பாதம் (Pada)', 'பாதம் ${details.pada}'),
+      ('ராசி அதிபதி (Sign Lord)', '${details.signLord.nameTa} (${details.signLord.nameEn})'),
+      ('நட்சத்திர அதிபதி (Star Lord)', '${details.starLord.nameTa} (${details.starLord.nameEn})'),
+      ('உப அதிபதி (Sub Lord)', '${details.subLord.nameTa} (${details.subLord.nameEn})'),
+      ('உப உப அதிபதி (Sub-Sub Lord)', '${details.subSubLord.nameTa} (${details.subSubLord.nameEn})'),
+      ('உப உப உப அதிபதி (Sub-Sub-Sub Lord)', '${details.subSubSubLord.nameTa} (${details.subSubSubLord.nameEn})'),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundDeep,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35), width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.notoSansTamil(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: accentColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...rows.map(
+            (r) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3.5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      r.$1,
+                      style: GoogleFonts.notoSansTamil(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 6,
+                    child: Text(
+                      r.$2,
+                      textAlign: TextAlign.right,
+                      style: GoogleFonts.notoSansTamil(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Birth vs Transit Comparison Table (8 attributes)
+  Widget _buildComparisonTable({
+    required String title,
+    required KP2PointDetails birth,
+    required KP2PointDetails transit,
+    required Color accentColor,
+  }) {
+    final rows = [
+      ('ராசி (Rasi)', birth.rasiNameTa, transit.rasiNameTa),
+      ('நட்சத்திரம் (Nakshatra)', birth.nakshatraNameTa, transit.nakshatraNameTa),
+      ('பாதம் (Pada)', '${birth.pada}', '${transit.pada}'),
+      ('ரா.அ (Sign Lord)', '${birth.signLord.nameTa} (${birth.signLord.shortNameTa})', '${transit.signLord.nameTa} (${transit.signLord.shortNameTa})'),
+      ('ந.அ (Star Lord)', '${birth.starLord.nameTa} (${birth.starLord.shortNameTa})', '${transit.starLord.nameTa} (${transit.starLord.shortNameTa})'),
+      ('உ.அ (Sub Lord)', '${birth.subLord.nameTa} (${birth.subLord.shortNameTa})', '${transit.subLord.nameTa} (${transit.subLord.shortNameTa})'),
+      ('உ.உ (Sub-Sub Lord)', '${birth.subSubLord.nameTa} (${birth.subSubLord.shortNameTa})', '${transit.subSubLord.nameTa} (${transit.subSubLord.shortNameTa})'),
+      ('உ.உ.உ (Sub-Sub-Sub Lord)', '${birth.subSubSubLord.nameTa} (${birth.subSubSubLord.shortNameTa})', '${transit.subSubSubLord.nameTa} (${transit.subSubSubLord.shortNameTa})'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.notoSansTamil(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: accentColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Table(
+            border: TableBorder.all(
+              color: Colors.white24,
+              width: 0.8,
+            ),
+            columnWidths: const {
+              0: FlexColumnWidth(1.3),
+              1: FlexColumnWidth(1.1),
+              2: FlexColumnWidth(1.1),
+            },
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              TableRow(
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold.withValues(alpha: 0.2),
+                ),
+                children: [
+                  _buildCmpCell('அம்சம் (Attribute)', isHeader: true),
+                  _buildCmpCell('பிறப்பு (Birth)', isHeader: true),
+                  _buildCmpCell('கோச்சாரம் (Transit)', isHeader: true),
+                ],
+              ),
+              ...rows.map((r) {
+                final bool isMatch = r.$2 == r.$3;
+                return TableRow(
+                  decoration: BoxDecoration(
+                    color: isMatch
+                        ? Colors.greenAccent.withValues(alpha: 0.08)
+                        : AppColors.backgroundDeep,
+                  ),
+                  children: [
+                    _buildCmpCell(r.$1, isLabel: true),
+                    _buildCmpCell(r.$2, highlight: isMatch),
+                    _buildCmpCell(r.$3, highlight: isMatch),
+                  ],
+                );
+              }),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCmpCell(
+    String text, {
+    bool isHeader = false,
+    bool isLabel = false,
+    bool highlight = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      child: Text(
+        text,
+        textAlign: isLabel ? TextAlign.left : TextAlign.center,
+        style: GoogleFonts.notoSansTamil(
+          fontSize: isHeader ? 11.5 : 11,
+          fontWeight: isHeader || highlight ? FontWeight.bold : FontWeight.w500,
+          color: isHeader
+              ? AppColors.lightGold
+              : (highlight
+                  ? Colors.greenAccent
+                  : (isLabel ? AppColors.textSecondary : Colors.white)),
+        ),
       ),
     );
   }

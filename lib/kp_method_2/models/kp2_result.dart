@@ -9,6 +9,7 @@ import 'kp2_dasha.dart';
 /// Complete Encapsulated KP Method 2 Result
 class KP2Result {
   final KP2BirthData birthData;
+  final KP2BirthData? transitData;
   final double julianDay;
   final double ayanamsa;
   final String ayanamsaDms;
@@ -22,6 +23,7 @@ class KP2Result {
 
   const KP2Result({
     required this.birthData,
+    this.transitData,
     required this.julianDay,
     required this.ayanamsa,
     required this.ayanamsaDms,
