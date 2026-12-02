@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/astrology_calculator.dart';
+import '../engine/jamakkol_planet_calculator.dart';
 import '../models/jamakkol_models.dart';
 import '../models/jamakkol_planet_models.dart';
 
@@ -450,10 +451,31 @@ class JamakkolChartWidget extends StatelessWidget {
     final List<Widget> widgets = [];
     final cellSize = innerGridSize / 4.0;
 
-    // Group outer planets by sector to prevent any overlap
+    // Group outer planets by non-fixed perimeter slot so no label appears
+    // directly opposite Fixed signs (Rishabam, Simham, Viruchigam, Kumbam)
+    // and no two labels overlap.
+    const Set<int> fixedSigns = {1, 4, 7, 10};
+    int rawSlotOf(JamakkolPlanet jp) {
+      final norm = ((jp.absoluteLongitude % 360.0) + 360.0) % 360.0;
+      return (norm / 30.0).floor() % 12;
+    }
+
+    final Set<int> occupiedNonFixed = {
+      for (final jp in state.jamakkolPlanets)
+        if (!fixedSigns.contains(rawSlotOf(jp))) rawSlotOf(jp),
+    };
+
     final Map<String, List<JamakkolPlanet>> sectorMap = {};
     for (final jp in state.jamakkolPlanets) {
-      final key = '${jp.borderSide}_${jp.gridCol}_${jp.gridRow}';
+      int slotRasi = rawSlotOf(jp);
+      if (fixedSigns.contains(slotRasi)) {
+        final int cwNext = (slotRasi + 1) % 12;
+        final int ccwPrev = (slotRasi + 11) % 12;
+        slotRasi = !occupiedNonFixed.contains(cwNext) ? cwNext : ccwPrev;
+        occupiedNonFixed.add(slotRasi);
+      }
+      final borderInfo = JamakkolPlanetCalculator.getRasiBorderInfo(slotRasi);
+      final key = '${borderInfo.borderSide}_${borderInfo.col}_${borderInfo.row}';
       sectorMap.putIfAbsent(key, () => []).add(jp);
     }
 

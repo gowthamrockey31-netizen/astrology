@@ -178,7 +178,7 @@ class _QuickConsultationViewState extends State<QuickConsultationView> {
                   const Icon(Icons.people_alt_rounded, color: AppColors.lightGold, size: 18),
                   const SizedBox(width: 8),
                   Text(
-                    'ஜாதகர் தேர்வு (${profiles.length}/${ProfileService.maxProfiles})',
+                    'ஜாதகர் தேர்வு (${profiles.length})',
                     style: GoogleFonts.cinzel(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -263,9 +263,8 @@ class _QuickConsultationViewState extends State<QuickConsultationView> {
                     ),
                   );
                 }),
-                if (profiles.length < ProfileService.maxProfiles)
-                  ActionChip(
-                    backgroundColor: Colors.transparent,
+                ActionChip(
+                  backgroundColor: Colors.transparent,
                     side: BorderSide(color: AppColors.primaryGold.withOpacity(0.5)),
                     avatar: const Icon(Icons.add, size: 14, color: AppColors.lightGold),
                     label: Text(

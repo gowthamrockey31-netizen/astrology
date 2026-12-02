@@ -564,6 +564,9 @@ class JamakkolChartEngine {
 
     // 8. Upagrahas / Prasannam Points
     final double sunDegInRasi = horoscope.sun.degreeInRasi;
+    final int sunD = sunDegInRasi.floor();
+    final int sunM = ((sunDegInRasi - sunD) * 60.0).round();
+    final String sunDegStr = "$sunD° ${sunM.toString().padLeft(2, '0')}'";
 
     // Fractional minutes calculation from reference time preserving precision:
     // hours * 60 + minutes + seconds / 60

@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../services/geocoding_service.dart';
 import '../../widgets/cosmic_background.dart';
 import '../engine/kp4_engine.dart';
+import '../kp/kp_ruling_planets_helper.dart';
 import '../models/kp4_models.dart';
 import 'kp4_chart_widget.dart';
 import '../../widgets/profile/family_profiles_sheet.dart';
@@ -684,6 +685,44 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
                               children: [
                                 // 1. Header & Birth Details
                                 _buildHeaderAndBirthSummary(_kpResult!),
+                                const SizedBox(height: 10),
+
+                                // KP Ruling Planets Entry Point
+                                ElevatedButton.icon(
+                                  icon: const Icon(Icons.auto_awesome),
+                                  label: const Text('KP ஆளும் கிரகங்கள்'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF392B5C),
+                                    foregroundColor: const Color(0xFFFFD36A),
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: const BorderSide(color: Color(0xFFFFD36A), width: 1),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    final now = DateTime.now();
+                                    final transitInput = Kp4BirthData(
+                                      dateTime: now,
+                                      time: DateFormat('hh:mm a').format(now),
+                                      place: _birthData.place,
+                                      latitude: _birthData.latitude,
+                                      longitude: _birthData.longitude,
+                                      timezone: _birthData.timezone,
+                                    );
+                                    final transitRes = Kp4Engine.calculate(transitInput);
+
+                                    openKPRulingPlanets(
+                                      context: context,
+                                      consultationDateTime: now,
+                                      consultationPlace: _birthData.place,
+                                      transitLagnaNirayana: transitRes.ascendantDegree,
+                                      transitMoonNirayana: transitRes.getPlanet('Moon').longitude,
+                                      birthLagnaNirayana: _kpResult!.ascendantDegree,
+                                      birthMoonNirayana: _kpResult!.getPlanet('Moon').longitude,
+                                    );
+                                  },
+                                ),
                                 const SizedBox(height: 14),
 
                                 // 2. Part 1 — Rasi + Bhava Cusp (Chart)

@@ -1,7 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:astrocall/jamakkol_prasannam/engine/jamakkol_engine.dart';
 import 'package:astrocall/jamakkol_prasannam/engine/jamam_calculator.dart';
 import 'package:astrocall/jamakkol_prasannam/engine/jamakkol_planet_calculator.dart';
 import 'package:astrocall/jamakkol_prasannam/models/jamakkol_models.dart';
+import 'package:astrocall/jamakkol_prasannam/widgets/jamakkol_chart.dart';
 import 'package:astrocall/services/jamakkol_chart_engine.dart';
 
 void main() {
@@ -129,6 +132,67 @@ void main() {
       for (final p in planets) {
         expect(fixedSigns.contains(p.rasiIndex), isFalse,
             reason: '${p.nameEn} astrology rasiIndex must remain preserved');
+      }
+    });
+
+    testWidgets('JamakkolChartWidget avoids Fixed-sign perimeter slots at 9:09:13 PM and keeps 8 distinct non-fixed slots', (tester) async {
+      final queryTime = DateTime(2026, 12, 1, 21, 9, 13); // 9:09:13 PM screenshot time
+      final state = JamakkolEngine.calculateChart(
+        queryDateTime: queryTime,
+        location: JamakkolLocation.defaultChennai,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 400,
+                child: JamakkolChartWidget(state: state, isTamil: true),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify all 8 outer-planet pills are rendered (none inside Rasi cells)
+      // Fixed-sign perimeter slots:
+      // - Rishabam (top, col 2): left = padding + 2*cellSize, top = 2.0
+      // - Simham (right, row 2): left = chartSize - padding + 2.0, top = padding + 2*cellSize
+      // - Viruchigam (bottom, col 1): left = padding + 1*cellSize, top = chartSize - padding + 2.0
+      // - Kumbam (left, row 1): left = 2.0, top = padding + 1*cellSize
+      const double chartSize = 400.0;
+      const double padding = 50.0; // chartSize < 480 -> 50.0
+      const double cellSize = (chartSize - padding * 2) / 4.0; // 75.0
+
+      final positionedWidgets = tester.widgetList<Positioned>(
+        find.descendant(
+          of: find.byType(JamakkolChartWidget),
+          matching: find.byType(Positioned),
+        ),
+      );
+
+      // Filter outer-planet Positioned widgets (perimeter slots have width or height == padding - 4.0)
+      final outerPositioned = positionedWidgets.where((p) {
+        final isTopOrBottom = p.height == padding - 4.0 && (p.top == 2.0 || p.top == chartSize - padding + 2.0);
+        final isLeftOrRight = p.width == padding - 4.0 && (p.left == 2.0 || p.left == chartSize - padding + 2.0);
+        return isTopOrBottom || isLeftOrRight;
+      }).toList();
+      expect(outerPositioned.length, equals(8), reason: 'All 8 outer planets must occupy 8 distinct slots');
+
+      final forbiddenPositions = [
+        (padding + 2 * cellSize, 2.0), // Rishabam (top col 2)
+        (chartSize - padding + 2.0, padding + 2 * cellSize), // Simham (right row 2)
+        (padding + 1 * cellSize, chartSize - padding + 2.0), // Viruchigam (bottom col 1)
+        (2.0, padding + 1 * cellSize), // Kumbam (left row 1)
+      ];
+
+      for (final p in outerPositioned) {
+        for (final forbidden in forbiddenPositions) {
+          final sameSlot = (p.left! - forbidden.$1).abs() < 0.5 && (p.top! - forbidden.$2).abs() < 0.5;
+          expect(sameSlot, isFalse, reason: 'Outer planet must NOT be placed opposite Fixed sign at $forbidden');
+        }
       }
     });
   });

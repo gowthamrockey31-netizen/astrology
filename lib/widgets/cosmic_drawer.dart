@@ -130,15 +130,9 @@ class CosmicDrawer extends StatelessWidget {
                   ],
 
                   _buildDrawerItem(
-                    icon: Icons.dashboard_customize_rounded,
-                    title: 'விரைவு ஆலோசனை (Quick Consultation)',
-                    subtitle: '4-Slot Mobile View & குடும்ப ஜாதகங்கள் (Max 5)',
-                    onTap: () => onSelectRoute('/quick_consultation'),
-                  ),
-                  _buildDrawerItem(
                     icon: Icons.people_alt_rounded,
                     title: 'குடும்ப ஜாதகங்கள் (Family Profiles)',
-                    subtitle: 'Offline Saved Profiles (Max 5) & Switching',
+                    subtitle: 'Offline Saved Profiles & Switching',
                     onTap: () => onSelectRoute('/family_profiles'),
                   ),
 

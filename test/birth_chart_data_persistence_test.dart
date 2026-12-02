@@ -1,32 +1,48 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:astrocall/models/user_model.dart';
 import 'package:astrocall/screens/birth_chart/birth_chart_screen.dart';
 import 'package:astrocall/services/auth_service.dart';
+import 'package:astrocall/services/local_database_service.dart';
 import 'package:astrocall/services/profile_service.dart';
 import 'package:astrocall/services/profile_storage.dart';
 import 'package:astrocall/widgets/south_indian_jathagam_widget.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfiNoIsolate;
 
-  setUp(() {
+  late Directory tempDir;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('astro_bchart_test_');
+    LocalDatabaseService().setDatabasePathForTesting('${tempDir.path}/test.db');
+    await LocalDatabaseService().closeForTesting();
     ProfileStorage.saveData('');
     final service = ProfileService();
     service.resetForTesting();
     AuthService.logout();
   });
 
-  tearDown(() {
+  tearDown(() async {
     ProfileStorage.saveData('');
     ProfileService().resetForTesting();
     AuthService.logout();
+    await LocalDatabaseService().closeForTesting();
+    LocalDatabaseService().setDatabasePathForTesting(null);
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
   });
 
   group('Birth Chart Data Persistence Tests', () {
     testWidgets('Requirement 1-6: Saved birth details persist when BirthChartScreen is reopened', (tester) async {
       final profileService = ProfileService();
-      await profileService.initialize();
+      await tester.runAsync(() => profileService.initialize());
 
       // Setup initial user with specific details
       final initialUser = UserModel(
@@ -51,7 +67,7 @@ void main() {
       );
 
       AuthService.updateCurrentUser(initialUser);
-      await profileService.updateProfile(initialUser);
+      await tester.runAsync(() => profileService.updateProfile(initialUser));
 
       // 1. Open Birth Chart Screen first time
       await tester.pumpWidget(
@@ -80,7 +96,7 @@ void main() {
 
       // Perform save through the authoritative flow
       AuthService.updateCurrentUser(updatedDetails);
-      await profileService.updateProfile(updatedDetails);
+      await tester.runAsync(() => profileService.updateProfile(updatedDetails));
 
       // 3. User navigates away: unmount/dispose the screen
       await tester.pumpWidget(const SizedBox.shrink());
@@ -115,7 +131,7 @@ void main() {
 
     testWidgets('Requirement 8: Multiple profiles retain distinct details without overwriting each other', (tester) async {
       final profileService = ProfileService();
-      await profileService.initialize();
+      await tester.runAsync(() => profileService.initialize());
 
       final profileA = UserModel(
         id: 'prof_a',
@@ -161,11 +177,11 @@ void main() {
         relationship: 'Child',
       );
 
-      await profileService.addProfile(profileA);
-      await profileService.addProfile(profileB);
-
-      // Select Profile B
-      await profileService.selectProfile(profileB.id);
+      await tester.runAsync(() async {
+        await profileService.addProfile(profileA);
+        await profileService.addProfile(profileB);
+        await profileService.selectProfile(profileB.id);
+      });
       expect(AuthService.currentUser?.id, equals(profileB.id));
 
       // Open Birth Chart Screen with Profile B active
@@ -190,14 +206,14 @@ void main() {
         longitude: 79.1378,
       );
       AuthService.updateCurrentUser(updatedProfileB);
-      await profileService.updateProfile(updatedProfileB);
+      await tester.runAsync(() => profileService.updateProfile(updatedProfileB));
 
       // Close screen
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 600));
 
       // Switch to Profile A
-      await profileService.selectProfile(profileA.id);
+      await tester.runAsync(() => profileService.selectProfile(profileA.id));
       expect(AuthService.currentUser?.id, equals(profileA.id));
 
       // Open Birth Chart Screen with Profile A
@@ -220,7 +236,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 600));
 
-      await profileService.selectProfile(profileB.id);
+      await tester.runAsync(() => profileService.selectProfile(profileB.id));
       await tester.pumpWidget(
         const MaterialApp(
           home: BirthChartScreen(),

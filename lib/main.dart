@@ -55,6 +55,7 @@ import 'jamakkol_prasannam/screens/jamakkol_home_screen.dart';
 import 'services/profile_service.dart';
 import 'screens/consultation/quick_consultation_screen.dart';
 import 'screens/profile/family_profiles_screen.dart';
+import 'screens/profile/notification_settings_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -279,6 +280,8 @@ class AstroDashaCareApp extends StatelessWidget {
         '/quick-consultation': (context) => const QuickConsultationScreen(),
         '/family_profiles': (context) => const FamilyProfilesScreen(),
         '/family-profiles': (context) => const FamilyProfilesScreen(),
+        '/notification_settings': (context) => const NotificationSettingsScreen(),
+        '/notification-settings': (context) => const NotificationSettingsScreen(),
       },
     );
   }

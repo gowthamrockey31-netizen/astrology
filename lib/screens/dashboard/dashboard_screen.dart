@@ -321,7 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                       Text(
-                        'அதிகபட்சம் 5 ஜாதகங்கள் (${profiles.length}/5 சேமிக்கப்பட்டது)',
+                        'சேமிக்கப்பட்ட ஜாதகங்கள்: ${profiles.length}',
                         style: GoogleFonts.outfit(
                           fontSize: 11,
                           color: AppColors.textSecondary,
@@ -437,9 +437,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   );
                 }),
-                if (profiles.length < ProfileService.maxProfiles)
-                  ActionChip(
-                    backgroundColor: Colors.transparent,
+                ActionChip(
+                  backgroundColor: Colors.transparent,
                     side: BorderSide(color: AppColors.primaryGold.withOpacity(0.6)),
                     avatar: const Icon(Icons.add, size: 14, color: AppColors.lightGold),
                     label: Text(
@@ -967,15 +966,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Profile Menu Items
           _buildProfileMenuItem(
             Icons.people_alt_rounded,
-            "குடும்ப ஜாதகங்கள் (Family Profiles - Max 5)",
+            "குடும்ப ஜாதகங்கள் (Family Profiles)",
             subtitle: "Offline Saved Profiles, Switching & Local Storage",
             onTap: () => Navigator.of(context).pushNamed('/family_profiles'),
-          ),
-          _buildProfileMenuItem(
-            Icons.dashboard_customize_rounded,
-            "4-ஸ்லாட் விரைவு ஆலோசனை (4-Slot Quick Consultation)",
-            subtitle: "Slot 1: Info, Slot 2: Rasi, Slot 3: KP Sub-Lord, Slot 4: Dasa",
-            onTap: () => Navigator.of(context).pushNamed('/quick_consultation'),
           ),
           _buildProfileMenuItem(
             Icons.manage_accounts_rounded,
@@ -984,9 +977,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onTap: () => Navigator.of(context).pushNamed('/profile'),
           ),
           _buildProfileMenuItem(Icons.history_rounded, "My Consultations & History"),
-          _buildProfileMenuItem(Icons.description_outlined, "Saved Birth Charts & Reports"),
+          _buildProfileMenuItem(
+            Icons.description_outlined,
+            "Saved Birth Charts & Reports",
+            onTap: () => Navigator.of(context).pushNamed('/birth_chart'),
+          ),
           _buildProfileMenuItem(Icons.card_membership_rounded, "Astrogen VIP Membership"),
-          _buildProfileMenuItem(Icons.notifications_none_rounded, "Notification Settings"),
+          _buildProfileMenuItem(
+            Icons.notifications_none_rounded,
+            "Notification Settings",
+            onTap: () => Navigator.of(context).pushNamed('/notification_settings'),
+          ),
           _buildProfileMenuItem(Icons.security_rounded, "Privacy & Security"),
 
           const SizedBox(height: 28),
