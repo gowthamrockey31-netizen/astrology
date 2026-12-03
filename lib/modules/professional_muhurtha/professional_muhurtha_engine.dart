@@ -109,7 +109,10 @@ class ProfessionalMuhurthaEngine {
     BirthProfile? birthProfile,
     SubhaMuhurthamRules? rules,
   }) {
-    final activeRules = rules ?? SubhaMuhurthamRules.defaultRules;
+    final activeRules = rules ??
+        (category == MuhurthaCategory.marriage
+            ? SubhaMuhurthamRules.marriage()
+            : SubhaMuhurthamRules.defaultRules);
     final cleanDate = DateTime(date.year, date.month, date.day, 12, 0);
 
     // 1. Exact Sunrise & Sunset from existing shared engine
@@ -160,12 +163,13 @@ class ProfessionalMuhurthaEngine {
         ? 'அக்னி நட்சத்திரம் (கத்திரி வெயில்) காலம் - பூமி பூஜை, வீடு கட்ட ஆரம்பிக்க தவிர்க்கவும்'
         : 'அக்னி நட்சத்திர பாதிப்பு இல்லை';
 
-    // 5. Inauspicious Periods Calculation (using sunrise moon longitude)
+    // 5. Inauspicious Periods Calculation (using sunrise moon longitude & location)
     final inauspiciousPeriods = calculateInauspiciousPeriods(
       sunrise: sunrise,
       sunset: sunset,
       weekday: cleanDate.weekday,
       moonLong: moonLongSunrise,
+      location: location,
     );
 
     // ===============================================================
@@ -464,7 +468,9 @@ class ProfessionalMuhurthaEngine {
     }
 
     // Check Valarpirai Sunday
-    final bool isShuklaPaksha = sunriseTithi.pakshaTa.contains('வளர்பிறை');
+    final bool isShuklaPaksha = sunriseTithi.tithiNumber <= 15 ||
+        sunriseTithi.pakshaTa.contains('வளர்பிறை') ||
+        sunriseTithi.pakshaTa.contains('சுக்ல');
     final bool isValarpiraiSunday = (weekdayNum == 7 && isShuklaPaksha);
 
     String vaaramReason;
@@ -702,6 +708,11 @@ class ProfessionalMuhurthaEngine {
     );
 
     // 5. Karana Evaluation (Sunrise to 12:00 PM)
+    final bool allowMarriageVishti =
+        (category == MuhurthaCategory.marriage || category == MuhurthaCategory.generalSubha) &&
+            rules.allowVishtiInMarriageWithSubhaYoga &&
+            (primaryYoga == SubhaNamaYogaType.amirtha || isValarpiraiSunday);
+
     final sunriseKaranaData = AstrologyCalculator.calculateKarana(sSunLong, sMoonLong);
     final noonKaranaData = AstrologyCalculator.calculateKarana(nSunLong, nMoonLong);
     final String sunriseKaranaName = sunriseKaranaData['nameTa'] as String;
@@ -711,7 +722,7 @@ class ProfessionalMuhurthaEngine {
         sunriseKaranaEn == 'Chatushpada' ||
         sunriseKaranaEn == 'Naga' ||
         sunriseKaranaEn == 'Kimstughna');
-    final bool isSunriseKaranaSuitable = !isSunriseVishti && !isSunriseFixedAvoided;
+    final bool isSunriseKaranaSuitable = (!isSunriseVishti || allowMarriageVishti) && !isSunriseFixedAvoided;
 
     DateTime? karanaTransitionTime;
     if (sunrise != null && location != null && noonKaranaData['index'] != sunriseKaranaData['index']) {
@@ -733,7 +744,7 @@ class ProfessionalMuhurthaEngine {
           nextKaranaEn == 'Chatushpada' ||
           nextKaranaEn == 'Naga' ||
           nextKaranaEn == 'Kimstughna');
-      isNextKaranaSuitable = !isNextVishti && !isNextFixedAvoided;
+      isNextKaranaSuitable = (!isNextVishti || allowMarriageVishti) && !isNextFixedAvoided;
     }
 
     final bool isKaranaSuitable = isSunriseKaranaSuitable || isNextKaranaSuitable;
@@ -751,7 +762,9 @@ class ProfessionalMuhurthaEngine {
       }
     } else {
       displayKaranaName = sunriseKaranaName;
-      if (isSunriseVishti) {
+      if (isSunriseVishti && allowMarriageVishti) {
+        karanaReason = 'பத்திரை (விஷ்டி) கரணம் - வளர்பிறை / அமிர்தயோக திருமண முகூர்த்த விதிப்படி ஏற்கப்பட்டது';
+      } else if (isSunriseVishti) {
         karanaReason = 'விஷ்டி / பத்திரை கரணம் - சுப காரியங்களை தவிர்க்க வேண்டும்';
       } else if (isSunriseFixedAvoided) {
         karanaReason = '$displayKaranaName ஸ்திர கரணம் - சுப முகூர்த்தங்களுக்கு விலக்கப்பட வேண்டும்';
@@ -1449,6 +1462,7 @@ class ProfessionalMuhurthaEngine {
     required DateTime sunset,
     required int weekday,
     required double moonLong,
+    GeoLocation? location,
   }) {
     final List<InauspiciousPeriod> list = [];
     final dayMins = sunset.difference(sunrise).inMinutes;
@@ -1490,13 +1504,22 @@ class ProfessionalMuhurthaEngine {
       description: 'மந்தன் ஆதிக்கம் - திரும்பத் திரும்ப நிகழும், சில சுப நிகழ்வுகளுக்கு விலக்கு',
     ));
 
-    // 4. Visha Kadigai (Varjyam)
+    // 4. Visha Kadigai (Varjyam): measured from the actual start time of the Nakshatra
     const nakSpan = 360.0 / 27.0;
     final int nakIdx = (moonLong % 360.0 / nakSpan).floor() % 27;
     final int vStartNazhigai = vishaNazhigaiStart[nakIdx];
-    final int vOffsetMins = (vStartNazhigai * 24);
-    final vStart = sunrise.add(Duration(minutes: vOffsetMins % 1440));
-    final vEnd = vStart.add(const Duration(minutes: 96)); // 4 Nazhigais = 96 mins
+    final DateTime vStart;
+    final DateTime vEnd;
+    if (location != null) {
+      final bounds = _findNakshatraBounds(sunrise, nakIdx, location.timeZone);
+      final nakDuration = bounds.end.difference(bounds.start);
+      vStart = bounds.start.add(Duration(milliseconds: (nakDuration.inMilliseconds * (vStartNazhigai / 60.0)).round()));
+      vEnd = vStart.add(Duration(milliseconds: (nakDuration.inMilliseconds * (4.0 / 60.0)).round()));
+    } else {
+      final int vOffsetMins = (vStartNazhigai * 24);
+      vStart = sunrise.add(Duration(minutes: vOffsetMins % 1440));
+      vEnd = vStart.add(const Duration(minutes: 96)); // 4 Nazhigais = 96 mins
+    }
     list.add(InauspiciousPeriod(
       name: 'விஷ கடிகை (வர்ஜ்யம்)',
       start: vStart,
@@ -1546,7 +1569,10 @@ class ProfessionalMuhurthaEngine {
     BirthProfile? birthProfile,
     SubhaMuhurthamRules? rules,
   }) {
-    final activeRules = rules ?? SubhaMuhurthamRules.defaultRules;
+    final activeRules = rules ??
+        (category == MuhurthaCategory.marriage
+            ? SubhaMuhurthamRules.marriage()
+            : SubhaMuhurthamRules.defaultRules);
 
     // If Chandrashtama is active, reject the entire day for that native
     if (birthProfile != null) {
@@ -1623,12 +1649,21 @@ class ProfessionalMuhurthaEngine {
         final curKarana = AstrologyCalculator.calculateKarana(smCur.sun, smCur.moon);
         final String curKaranaEn = curKarana['nameEn'] as String;
         final String curKaranaName = curKarana['nameTa'] as String;
-        final bool isCurKaranaAllowed = !(curKaranaEn == 'Vishti' ||
-            curKaranaName.contains('பத்திரை') ||
-            curKaranaEn == 'Shakuni' ||
-            curKaranaEn == 'Chatushpada' ||
-            curKaranaEn == 'Naga' ||
-            curKaranaEn == 'Kimstughna');
+        final bool isCurVishti = (curKaranaEn == 'Vishti' || curKaranaName.contains('பத்திரை'));
+        final bool allowCurMarriageVishti =
+            (category == MuhurthaCategory.marriage || category == MuhurthaCategory.generalSubha) &&
+                activeRules.allowVishtiInMarriageWithSubhaYoga &&
+                isCurVishti &&
+                (curYoga == SubhaNamaYogaType.amirtha ||
+                    (panchangamWeekday == 7 &&
+                        (curTNum <= 15 ||
+                            curTithi.pakshaTa.contains('வளர்பிறை') ||
+                            curTithi.pakshaTa.contains('சுக்ல'))));
+        final bool isCurKaranaAllowed = (!isCurVishti || allowCurMarriageVishti) &&
+            !(curKaranaEn == 'Shakuni' ||
+                curKaranaEn == 'Chatushpada' ||
+                curKaranaEn == 'Naga' ||
+                curKaranaEn == 'Kimstughna');
 
         // Dynamic active Nakshatra suitability at time cur
         final bool isCurNakAllowed = activeRules.allowedNakshatras.contains(curNakIdx);
@@ -1961,6 +1996,46 @@ class ProfessionalMuhurthaEngine {
       exactMinuteRounded.hour,
       exactMinuteRounded.minute,
     );
+  }
+
+  /// Finds the exact start and end DateTime of the Nakshatra active at [referenceTime].
+  static ({DateTime start, DateTime end}) _findNakshatraBounds(
+    DateTime referenceTime,
+    int nakIdx,
+    double utcOffsetHours,
+  ) {
+    const double span = 360.0 / 27.0;
+    final int prevNakIdx = (nakIdx - 1 + 27) % 27;
+
+    DateTime start = referenceTime.subtract(const Duration(hours: 24));
+    DateTime t = referenceTime;
+    for (int h = 0; h < 32; h++) {
+      final prevT = t.subtract(const Duration(hours: 1));
+      final moon = SwissEphemerisCalculator.calculateSunMoonSidereal(
+        prevT,
+        utcOffsetHours: utcOffsetHours,
+      ).moon;
+      final idx = (moon % 360.0 / span).floor() % 27;
+      if (idx != nakIdx) {
+        start = _findNakshatraBoundaryCrossing(
+          startTime: prevT,
+          endTime: t,
+          currentIdx: prevNakIdx,
+          utcOffsetHours: utcOffsetHours,
+        );
+        break;
+      }
+      t = prevT;
+    }
+
+    final end = _findNakshatraBoundaryCrossing(
+      startTime: referenceTime,
+      endTime: referenceTime.add(const Duration(hours: 32)),
+      currentIdx: nakIdx,
+      utcOffsetHours: utcOffsetHours,
+    );
+
+    return (start: start, end: end);
   }
 
   /// Traverses and returns all Amirthathi Yoga periods between sunrise and next sunrise.

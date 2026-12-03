@@ -1,12 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:astrocall/models/user_model.dart';
 import 'package:astrocall/services/auth_service.dart';
-import 'package:astrocall/services/local_database_service.dart';
 import 'package:astrocall/services/profile_service.dart';
 import 'package:astrocall/services/profile_storage.dart';
 import 'package:astrocall/widgets/consultation/quick_consultation_view.dart';
@@ -16,29 +12,12 @@ import 'package:astrocall/kp_method_4/models/kp4_models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  sqfliteFfiInit();
-  databaseFactory = databaseFactoryFfiNoIsolate;
 
-  late Directory tempDbDir;
-
-  setUp(() async {
-    tempDbDir = await Directory.systemTemp.createTemp('astro_profile_test_');
-    LocalDatabaseService().setDatabasePathForTesting(
-      '${tempDbDir.path}/test_local.db',
-    );
-    await LocalDatabaseService().closeForTesting();
-    AuthService.logout();
+  setUp(() {
+    // Clear storage before each test
     ProfileStorage.saveData('');
     final service = ProfileService();
     service.resetForTesting();
-  });
-
-  tearDown(() async {
-    await LocalDatabaseService().closeForTesting();
-    LocalDatabaseService().setDatabasePathForTesting(null);
-    if (await tempDbDir.exists()) {
-      await tempDbDir.delete(recursive: true);
-    }
   });
 
   group('Priority 4 — User Functionality Requirements', () {
@@ -130,12 +109,12 @@ void main() {
         expect(res.isSuccess, isTrue);
       }
 
-      // 5 profiles exist, and unlimited profiles can still be added
+      // Exactly 5 profiles exist
       expect(service.profiles.length, equals(5));
-      expect(service.isFull, isFalse);
-      expect(service.canAddProfile, isTrue);
+      expect(service.isFull, isTrue);
+      expect(service.canAddProfile, isFalse);
 
-      // Add a 6th profile (unlimited)
+      // Attempt to add a 6th profile (TEST 4)
       final sixthResult = await service.addProfile(
         UserModel(
           id: 'prof_member_6',
@@ -158,11 +137,11 @@ void main() {
         ),
       );
 
-      // Verification: 6th profile is saved, length becomes 6, clear Tamil success message returned
-      expect(sixthResult.isSuccess, isTrue);
-      expect(service.profiles.length, equals(6));
-      expect(sixthResult.message, contains('வெற்றிகரமாகச் சேமிக்கப்பட்டது'));
-      expect(service.profiles.any((p) => p.id == 'prof_member_6'), isTrue);
+      // Verification: 6th profile is prevented, length remains 5, clear Tamil message returned
+      expect(sixthResult.isSuccess, isFalse);
+      expect(service.profiles.length, equals(5));
+      expect(sixthResult.message, contains('அதிகபட்ச வரம்பு: 5 குடும்ப ஜாதகங்கள்'));
+      expect(service.profiles.any((p) => p.id == 'prof_member_6'), isFalse);
     });
 
     test('TEST 5 & 6: Profile switching and calculation state update', () async {
@@ -304,12 +283,13 @@ void main() {
       expect(service.profiles.length, equals(3));
       await service.selectProfile('prof_p2');
 
-      // Verify the SQLite database directly without any network call
-      final db = LocalDatabaseService();
-      final dbCount = await db.getHoroscopeRecordCount(service.currentOwnerUserId);
-      expect(dbCount, equals(3));
-      final savedActiveId = await db.getStateValue('active_profile_${service.currentOwnerUserId}');
-      expect(savedActiveId, equals('prof_p2'));
+      // Verify the storage data directly without any network call
+      final storedRaw = ProfileStorage.loadData();
+      expect(storedRaw, isNotNull);
+      final jsonMap = json.decode(storedRaw!) as Map<String, dynamic>;
+      expect(jsonMap['activeProfileId'], equals('prof_p2'));
+      final profilesList = jsonMap['profiles'] as List;
+      expect(profilesList.length, equals(3));
 
       // Restart service
       service.resetForTesting();
@@ -322,6 +302,8 @@ void main() {
 
     testWidgets('TEST 11 & 12: 4-Slot Quick Consultation View displays all slots and updates on profile switch', (tester) async {
       final service = ProfileService();
+      await service.initialize();
+
       final spouseProfile = UserModel(
         id: 'prof_spouse',
         name: 'Spouse Profile',
@@ -344,11 +326,8 @@ void main() {
         timezone: 5.5,
         relationship: 'Spouse',
       );
-      await tester.runAsync(() async {
-        await service.initialize();
-        await service.addProfile(spouseProfile);
-        await service.selectProfile(spouseProfile.id);
-      });
+      await service.addProfile(spouseProfile);
+      await service.selectProfile(spouseProfile.id);
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -381,9 +360,7 @@ void main() {
 
       // TEST 12: Switch Profile via the switcher chips and verify update
       final primaryProfile = service.profiles.first;
-      await tester.runAsync(() async {
-        await service.selectProfile(primaryProfile.id);
-      });
+      await service.selectProfile(primaryProfile.id);
       await tester.pumpAndSettle();
 
       expect(service.activeProfileId, equals(primaryProfile.id));

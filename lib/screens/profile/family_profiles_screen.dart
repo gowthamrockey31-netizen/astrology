@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/profile_service.dart';
 import '../../widgets/cosmic_background.dart';
-import '../../widgets/profile/backup_restore_dialog.dart';
 import '../../widgets/profile/family_profiles_sheet.dart';
 
 /// Full screen interface for Priority 4:
@@ -92,17 +91,12 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
               ),
             ),
             Text(
-              'Family Profiles & Switching (Unlimited Offline)',
+              'Family Profiles & Switching (Max 5 Offline)',
               style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Encrypted Backup & Restore',
-            icon: const Icon(Icons.security_rounded, color: AppColors.lightGold, size: 20),
-            onPressed: () => BackupRestoreDialog.show(context),
-          ),
           Container(
             margin: const EdgeInsets.only(right: 14),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -124,7 +118,7 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '$count',
+                  '$count / 5',
                   style: GoogleFonts.outfit(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -181,13 +175,71 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'குடும்ப உறுப்பினர்களின் ஜாதகங்களைச் சேமித்து இணையம் இன்றியே விரைவாக மாற்றிக்கொள்ளலாம்.',
+                            'அதிகபட்சம் 5 குடும்ப உறுப்பினர்களின் ஜாதகங்களைச் சேமித்து இணையம் இன்றியே விரைவாக மாற்றிக்கொள்ளலாம்.',
                             style: GoogleFonts.outfit(fontSize: 11, color: Colors.white70),
                           ),
                         ],
                       ),
                     ),
                   ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 4-Slot Quick Consultation Banner
+              InkWell(
+                onTap: () => Navigator.of(context).pushNamed('/quick_consultation'),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.primaryGold, width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryGold.withOpacity(0.12),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGold.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.dashboard_customize_rounded, color: AppColors.lightGold, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '4-ஸ்லாட் விரைவு ஆலோசனை பார்வை',
+                              style: GoogleFonts.cinzel(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.lightGold,
+                              ),
+                            ),
+                            Text(
+                              'Slot 1: தகவல் • Slot 2: ராசி • Slot 3: KP நாதர்கள் • Slot 4: தசா புத்தி',
+                              style: GoogleFonts.outfit(fontSize: 10.5, color: AppColors.textSecondary),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.lightGold),
+                    ],
+                  ),
                 ),
               ),
 
@@ -207,7 +259,7 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                     ),
                   ),
                   Text(
-                    '$count',
+                    '$count / 5',
                     style: GoogleFonts.outfit(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

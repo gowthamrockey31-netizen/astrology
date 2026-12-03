@@ -241,6 +241,46 @@ class _JamamStatusCardWidgetState extends State<JamamStatusCardWidget> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+
+          // Sunrise and Sunset Info Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B132B).withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildSunInfo(
+                    icon: Icons.wb_sunny_rounded,
+                    label: widget.isTamil ? 'சூரிய உதயம்' : 'Sunrise',
+                    time: _formatTime(schedule.sunrise),
+                    color: const Color(0xFFF59E0B),
+                  ),
+                ),
+                Container(width: 1, height: 24, color: Colors.white12),
+                Expanded(
+                  child: _buildSunInfo(
+                    icon: Icons.nightlight_round,
+                    label: widget.isTamil ? 'அஸ்தமனம்' : 'Sunset',
+                    time: _formatTime(schedule.sunset),
+                    color: const Color(0xFF818CF8),
+                  ),
+                ),
+                Container(width: 1, height: 24, color: Colors.white12),
+                Expanded(
+                  child: _buildSunInfo(
+                    icon: Icons.timelapse_rounded,
+                    label: widget.isTamil ? 'பகல்/இரவு' : 'Day / Night',
+                    time: '${(schedule.dayDurationMinutes / 60.0).toStringAsFixed(1)}h / ${(schedule.nightDurationMinutes / 60.0).toStringAsFixed(1)}h',
+                    color: const Color(0xFF34D399),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 8),
 
           // Toggle Expand 16-Jamam Schedule
@@ -281,6 +321,31 @@ class _JamamStatusCardWidgetState extends State<JamamStatusCardWidget> {
             const Divider(color: Colors.white12, height: 16),
             _buildScheduleTable(schedule),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSunInfo({
+    required IconData icon,
+    required String label,
+    required String time,
+    required Color color,
+  }) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 14),
+              const SizedBox(width: 4),
+              Text(label, style: const TextStyle(color: Colors.white60, fontSize: 10)),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(time, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold)),
         ],
       ),
     );

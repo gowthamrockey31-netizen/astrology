@@ -27,21 +27,28 @@ class UdayamCalculator {
     final bool isDay = !consultationTime.isBefore(sunriseTime) && consultationTime.isBefore(sunset);
 
     double elapsedMinutes;
+    double periodDurationMinutes;
     if (isDay) {
       elapsedMinutes = consultationTime.difference(sunriseTime).inSeconds / 60.0;
+      periodDurationMinutes = sunset.difference(sunriseTime).inSeconds / 60.0;
     } else {
       if (consultationTime.isBefore(sunriseTime)) {
         final yesterdaySunset = sunset.subtract(const Duration(days: 1));
         elapsedMinutes = consultationTime.difference(yesterdaySunset).inSeconds / 60.0;
+        periodDurationMinutes = sunriseTime.difference(yesterdaySunset).inSeconds / 60.0;
       } else {
+        final tomorrowSunrise = sunriseTime.add(const Duration(days: 1));
         elapsedMinutes = consultationTime.difference(sunset).inSeconds / 60.0;
+        periodDurationMinutes = tomorrowSunrise.difference(sunset).inSeconds / 60.0;
       }
     }
 
-    elapsedMinutes = elapsedMinutes.clamp(0.0, 720.0);
+    final double safePeriod = periodDurationMinutes > 0 ? periodDurationMinutes : 720.0;
+    elapsedMinutes = elapsedMinutes.clamp(0.0, safePeriod);
 
+    final double speed = 360.0 / safePeriod;
     final double baseLon = sunLongitude ?? ((sunRasi ?? 0) * 30.0);
-    final double udayamLon = normalize(baseLon + (elapsedMinutes * 0.5));
+    final double udayamLon = normalize(baseLon + (elapsedMinutes * speed));
     return (udayamLon / 30.0).floor() % 12;
   }
 
@@ -57,23 +64,29 @@ class UdayamCalculator {
     final bool isDay = !queryDateTime.isBefore(effectiveSunrise) && queryDateTime.isBefore(sunset);
 
     double elapsedMinutes;
+    double periodDurationMinutes;
     DateTime anchorTime;
 
     if (isDay) {
       elapsedMinutes = queryDateTime.difference(effectiveSunrise).inSeconds / 60.0;
+      periodDurationMinutes = sunset.difference(effectiveSunrise).inSeconds / 60.0;
       anchorTime = effectiveSunrise;
     } else {
       if (queryDateTime.isBefore(effectiveSunrise)) {
         final yesterdaySunset = sunset.subtract(const Duration(days: 1));
         elapsedMinutes = queryDateTime.difference(yesterdaySunset).inSeconds / 60.0;
+        periodDurationMinutes = effectiveSunrise.difference(yesterdaySunset).inSeconds / 60.0;
         anchorTime = yesterdaySunset;
       } else {
+        final tomorrowSunrise = effectiveSunrise.add(const Duration(days: 1));
         elapsedMinutes = queryDateTime.difference(sunset).inSeconds / 60.0;
+        periodDurationMinutes = tomorrowSunrise.difference(sunset).inSeconds / 60.0;
         anchorTime = sunset;
       }
     }
 
-    elapsedMinutes = elapsedMinutes.clamp(0.0, 720.0);
+    final double safePeriod = periodDurationMinutes > 0 ? periodDurationMinutes : 720.0;
+    elapsedMinutes = elapsedMinutes.clamp(0.0, safePeriod);
 
     // Calculate exact Sun longitude at anchor (sunrise/sunset)
     double sunAnchorLon = sunLongitude;
@@ -86,8 +99,8 @@ class UdayamCalculator {
       sunAnchorLon = sunLongitude;
     }
 
-    // In Jamakkol Prasannam, Udayam moves uniformly at 0.5° per minute (30° / 60 min, exactly 1 sign per hour)
-    const double speed = 0.5;
+    // Authentic Jamakkol proportional movement: 360° across the actual day or night period
+    final double speed = 360.0 / safePeriod;
     final double udayamLon = normalize(sunAnchorLon + (elapsedMinutes * speed));
     final int rasiIdx = (udayamLon / 30.0).floor() % 12;
     final double degInRasi = udayamLon % 30.0;

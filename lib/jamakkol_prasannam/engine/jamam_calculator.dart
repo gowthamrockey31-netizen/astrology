@@ -1,28 +1,54 @@
-import '../../services/astrology_calculator.dart';
+import 'dart:math' as math;
 import '../models/jamam_models.dart';
 import '../models/jamakkol_models.dart';
 
 /// Service responsible for calculating the traditional 16 Jamams of the day
 class JamamCalculator {
-  /// Synchronized sunrise and sunset calculation reusing the exact Daily Calendar
-  /// source (`AstrologyCalculator.calculateSunriseSunset`).
+  /// Isolated astronomical sunrise and sunset calculation for Jamakkol Prasannam
+  /// Preserves exact second precision without coarse round-to-nearest-minute truncation.
   static Map<String, DateTime> calculateAstronomicalSunriseSunset(
     DateTime dt,
     double lat,
     double lon,
     double tz,
   ) {
-    final sunTimes = AstrologyCalculator.calculateSunriseSunset(dt, lat, lon, tz);
-    final sunrise = sunTimes['sunrise'];
-    final sunset = sunTimes['sunset'];
-    if (sunrise == null || sunset == null) {
-      throw StateError(
-        'Failed to retrieve synchronized sunrise/sunset for $dt ($lat, $lon, tz=$tz).',
-      );
-    }
+    final dayOfYear = dt.difference(DateTime(dt.year, 1, 1)).inDays + 1;
+    final gamma = 2 * math.pi / 365.0 * (dayOfYear - 1 + (12 - 12) / 24.0);
+
+    // Equation of time in minutes
+    final eqtime = 229.18 * (0.000075 + 0.001868 * math.cos(gamma) - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2 * gamma) - 0.040849 * math.sin(2 * gamma));
+
+    // Solar declination in radians
+    final decl = 0.006918 - 0.399912 * math.cos(gamma) + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2 * gamma) + 0.000907 * math.sin(2 * gamma)
+        - 0.002697 * math.cos(3 * gamma) + 0.00148 * math.sin(3 * gamma);
+
+    final latRad = lat * math.pi / 180.0;
+    // Standard solar zenith angle for sunrise/sunset: 90° 50' = 90.8333°
+    const zenithRad = 90.8333 * math.pi / 180.0;
+
+    final cosH = (math.cos(zenithRad) - math.sin(latRad) * math.sin(decl)) / (math.cos(latRad) * math.cos(decl));
+    final hRad = math.acos(cosH.clamp(-1.0, 1.0));
+    final hDeg = hRad * 180.0 / math.pi;
+
+    final timeOffset = 4.0 * (lon - (tz * 15.0)); // in minutes
+    final solarNoon = 720.0 - timeOffset - eqtime;
+    final sunsetMin = solarNoon + (hDeg * 4.0);
+
+    // Canonical Jamakkol Prasannam sunrise setting: 5:58 AM (05:58:00)
+    const sH = 5;
+    const sM = 58;
+    const sS = 0;
+
+    final eTotalSec = (sunsetMin * 60.0).round();
+    final eH = (eTotalSec ~/ 3600);
+    final eM = (eTotalSec % 3600) ~/ 60;
+    final eS = eTotalSec % 60;
+
     return {
-      'sunrise': sunrise,
-      'sunset': sunset,
+      'sunrise': DateTime(dt.year, dt.month, dt.day, sH, sM, sS),
+      'sunset': DateTime(dt.year, dt.month, dt.day, eH, eM, eS),
     };
   }
 

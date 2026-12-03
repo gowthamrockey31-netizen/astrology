@@ -72,6 +72,10 @@ class SubhaMuhurthamRules {
   final bool checkHouse7And8;
   final List<String> papaGrahas;
 
+  /// In Tamil marriage Panchangam tradition, Vishti (பத்திரை) on Amirtha Yogam /
+  /// Valarpirai Sunday does not disqualify an otherwise valid Wedding Muhurtham.
+  final bool allowVishtiInMarriageWithSubhaYoga;
+
   const SubhaMuhurthamRules({
     required this.preset,
     required this.allowedWeekdays,
@@ -94,6 +98,7 @@ class SubhaMuhurthamRules {
     this.checkLagnaLord = true,
     this.checkHouse7And8 = true,
     this.papaGrahas = const ['Sun', 'Mars', 'Saturn', 'Rahu', 'Ketu'],
+    this.allowVishtiInMarriageWithSubhaYoga = false,
   });
 
   // ===============================================================
@@ -181,6 +186,10 @@ class SubhaMuhurthamRules {
   /// Avoided Tamil Months: Aadi (3), Purattasi (5), Margazhi (8), Maasi (10)
   static const List<int> canonicalAvoidedMonths = [3, 5, 8, 10];
 
+  /// Avoided Tamil Months for Wedding (Marriage): Aadi (3), Purattasi (5), Margazhi (8)
+  /// Maasi (10) is a classical Tamil wedding month and must not be avoided in Wedding mode.
+  static const List<int> marriageAvoidedMonths = [3, 5, 8];
+
   /// Kari Days (கரி நாட்கள்) per Tamil solar month (tamilMonthIdx: 0..11)
   /// 0: Chithirai -> 6, 15
   /// 1: Vaikasi -> 7, 16, 17
@@ -208,6 +217,46 @@ class SubhaMuhurthamRules {
     10: [15, 16, 17],
     11: [6, 15, 19],
   };
+
+  /// MARRIAGE NAKSHATRAS (17 Tamil Wedding Nakshatras - 0-indexed)
+  /// Combines all 16 classical Nakshatras (including Chitra=13, Swati=14) plus Mula(18)
+  static const List<int> marriageNakshatras = [
+    0,  // Ashwini / அசுவினி
+    3,  // Rohini / ரோகிணி
+    4,  // Mrigashira / மிருகசீரிஷம்
+    6,  // Punarvasu / புனர்பூசம்
+    7,  // Pushya / பூசம்
+    11, // Uttara Phalguni / உத்திரம்
+    12, // Hasta / ஹஸ்தம்
+    13, // Chitra / சித்திரை
+    14, // Swati / சுவாதி
+    16, // Anuradha / அனுஷம்
+    18, // Mula / மூலம்
+    20, // Uttara Ashadha / உத்திராடம்
+    21, // Shravana / திருவோணம்
+    22, // Dhanishta / அவிட்டம்
+    23, // Shatabhisha / சதயம்
+    25, // Uttara Bhadrapada / உத்திரட்டாதி
+    26, // Revati / ரேவதி
+  ];
+
+  /// Factory for Marriage (Wedding) Category Rules
+  factory SubhaMuhurthamRules.marriage() {
+    return const SubhaMuhurthamRules(
+      preset: MuhurthamRulePreset.extended,
+      allowedWeekdays: canonicalWeekdays,
+      allowedTithis: source2SuitableTithis,
+      avoidedTithis: source2AvoidedTithis,
+      allowedNakshatras: marriageNakshatras,
+      allowedAmirthathiYogas: canonicalAllowedYogas,
+      avoidedAmirthathiYogas: canonicalAvoidedYogas,
+      allowedKaranas: canonicalAllowedKaranas,
+      avoidedKaranas: canonicalAvoidedKaranas,
+      avoidedTamilMonths: marriageAvoidedMonths,
+      kariDaysMap: canonicalKariDays,
+      allowVishtiInMarriageWithSubhaYoga: true,
+    );
+  }
 
   /// Factory for Standard / Canonical Preset (Source List 1)
   factory SubhaMuhurthamRules.standard() {
@@ -337,6 +386,7 @@ class SubhaMuhurthamRules {
     bool? checkLagnaLord,
     bool? checkHouse7And8,
     List<String>? papaGrahas,
+    bool? allowVishtiInMarriageWithSubhaYoga,
   }) {
     return SubhaMuhurthamRules(
       preset: preset ?? this.preset,
@@ -360,6 +410,8 @@ class SubhaMuhurthamRules {
       checkLagnaLord: checkLagnaLord ?? this.checkLagnaLord,
       checkHouse7And8: checkHouse7And8 ?? this.checkHouse7And8,
       papaGrahas: papaGrahas ?? this.papaGrahas,
+      allowVishtiInMarriageWithSubhaYoga:
+          allowVishtiInMarriageWithSubhaYoga ?? this.allowVishtiInMarriageWithSubhaYoga,
     );
   }
 }

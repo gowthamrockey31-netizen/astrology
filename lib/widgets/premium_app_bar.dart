@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:astrocall/core/constants/app_constants.dart';
 import 'package:astrocall/core/theme/app_colors.dart';
 import 'package:astrocall/core/theme/app_theme.dart';
+import 'package:astrocall/services/auth_service.dart';
 import 'package:astrocall/services/profile_service.dart';
 import 'profile/family_profiles_sheet.dart';
 
@@ -25,6 +26,8 @@ class PremiumAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.currentUser;
+
     return AppBar(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -130,9 +133,59 @@ class PremiumAppBar extends StatelessWidget implements PreferredSizeWidget {
                 const Icon(Icons.people_alt_rounded, color: AppColors.lightGold, size: 14),
                 const SizedBox(width: 3),
                 Text(
-                  '${ProfileService().count}',
+                  '${ProfileService().count}/5',
                   style: GoogleFonts.outfit(
                     fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.lightGold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // 4-Slot Quick Consultation Shortcut
+        Container(
+          margin: const EdgeInsets.only(right: 6),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.cardSurface,
+            border: Border.all(color: AppColors.primaryGold.withOpacity(0.8), width: 1.2),
+          ),
+          child: IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            tooltip: '4-Slot Quick Consultation View',
+            icon: const Icon(
+              Icons.dashboard_customize_rounded,
+              color: AppColors.lightGold,
+              size: 16,
+            ),
+            onPressed: () => Navigator.of(context).pushNamed('/quick_consultation'),
+          ),
+        ),
+
+        // Wallet Badge Shortcut
+        GestureDetector(
+          onTap: onWalletTap ?? () => Navigator.of(context).pushNamed('/wallet'),
+          child: Container(
+            margin: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.cardSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderGold.withOpacity(0.6)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.account_balance_wallet_rounded, color: AppColors.lightGold, size: 14),
+                const SizedBox(width: 3),
+                Text(
+                  '₹${(user?.walletBalance ?? 750.0).toStringAsFixed(0)}',
+                  style: GoogleFonts.outfit(
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: AppColors.lightGold,
                   ),
