@@ -130,7 +130,7 @@ class _ProfessionalMuhurthaPageState extends State<ProfessionalMuhurthaPage> {
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(1970),
-      lastDate: DateTime(2050),
+      lastDate: DateTime(2050, 12, 31),
       builder: (context, child) {
         return Theme(
           data: ThemeData.dark().copyWith(
@@ -1204,7 +1204,7 @@ class _ProfessionalMuhurthaPageState extends State<ProfessionalMuhurthaPage> {
                         context: context,
                         initialDate: _rangeStartDate,
                         firstDate: DateTime(1970),
-                        lastDate: DateTime(2050),
+                        lastDate: DateTime(2050, 12, 31),
                       );
                       if (picked != null) {
                         setState(() {
@@ -1241,7 +1241,7 @@ class _ProfessionalMuhurthaPageState extends State<ProfessionalMuhurthaPage> {
                         context: context,
                         initialDate: _rangeEndDate,
                         firstDate: _rangeStartDate,
-                        lastDate: DateTime(2050),
+                        lastDate: DateTime(2050, 12, 31),
                       );
                       if (picked != null) {
                         setState(() {

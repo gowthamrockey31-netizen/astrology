@@ -4,7 +4,11 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:astrocall/core/constants/app_constants.dart';
 import 'package:astrocall/models/astrologer_model.dart';
+import 'package:astrocall/models/astrologer_directory_model.dart';
 import 'package:astrocall/models/service_model.dart';
+import 'package:astrocall/services/astrologer_directory_service.dart';
+import 'package:astrocall/utils/directory_media_helper.dart';
+import 'package:astrocall/widgets/astrologer_directory_avatar.dart';
 import 'package:astrocall/services/mock_data_service.dart';
 import 'package:astrocall/core/theme/app_colors.dart';
 import 'package:astrocall/core/theme/app_theme.dart';
@@ -40,11 +44,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   List<ServiceItem> get _quickServices => MockDataService.getQuickServices();
   List<AstrologerModel> _astrologers = MockDataService.getFeaturedAstrologers();
+  List<AstrologerDirectoryEntry> _directoryEntries = [];
 
   @override
   void initState() {
     super.initState();
     _loadAstrologers();
+    _loadDirectoryEntries();
     ProfileService().addListener(_onProfileChanged);
   }
 
@@ -59,11 +65,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _loadAstrologers() async {
-    final list = await FirestoreService.fetchAstrologers();
+    final list = await FirestoreService.fetchAstrologers(includeInactive: false);
     if (mounted) {
       setState(() {
         _astrologers = list.isNotEmpty ? list : [MockDataService.defaultAstrologer];
         _sortAstrologers();
+      });
+    }
+  }
+
+  Future<void> _loadDirectoryEntries() async {
+    final list = await AstrologerDirectoryService.fetchPublicActiveEntries();
+    if (mounted) {
+      setState(() {
+        _directoryEntries = list;
       });
     }
   }
@@ -266,8 +281,145 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ).animate().fade(delay: 400.ms),
           const SizedBox(height: 12),
           _buildAstrologersHorizontalList().animate().fade(delay: 500.ms),
+          const SizedBox(height: 22),
+          _buildSectionHeader(
+            title: "ASTROLOGER DIRECTORY",
+            tamilTitle: "ஜோதிடர்கள் விபரம்",
+            actionText: "View All",
+            onActionTap: () async {
+              await Navigator.of(context).pushNamed('/astrologer_directory');
+              _loadDirectoryEntries();
+            },
+          ).animate().fade(delay: 550.ms),
+          const SizedBox(height: 12),
+          _buildDirectoryHorizontalList().animate().fade(delay: 600.ms),
           const SizedBox(height: 16),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDirectoryHorizontalList() {
+    if (_directoryEntries.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.cardSurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.3)),
+        ),
+        child: Text(
+          'No active astrologer directory profiles yet.',
+          style: GoogleFonts.poppins(color: AppColors.textSecondary, fontSize: 12),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 168,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _directoryEntries.length,
+        itemBuilder: (context, index) {
+          final entry = _directoryEntries[index];
+          return Container(
+            width: 215,
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.cardSurface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AstrologerDirectoryAvatar(
+                      imageUrl: entry.imageUrl ?? '',
+                      radius: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.name,
+                            style: GoogleFonts.outfit(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            entry.storeName,
+                            style: GoogleFonts.poppins(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, color: AppColors.lightGold, size: 14),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        entry.place,
+                        style: GoogleFonts.poppins(color: Colors.white70, fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: () => launchPhoneDialer(entry.phoneNumber),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.primaryGold),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.call_outlined, color: AppColors.lightGold, size: 14),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            entry.phoneNumber,
+                            style: GoogleFonts.outfit(
+                              color: AppColors.lightGold,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

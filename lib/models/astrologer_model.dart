@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:flutter/painting.dart';
+
 typedef Astrologer = AstrologerModel;
 
 class AstrologerModel {
@@ -21,6 +24,8 @@ class AstrologerModel {
   final String? breakTimer; // 15m, 30m
   final int estimatedWaitMinutes;
   final String verificationStatus; // pending, approved, rejected
+  final String storeName;
+  final bool isActive;
   final String panCard;
   final String aadhaarNumber;
   final String bankAccount;
@@ -54,7 +59,9 @@ class AstrologerModel {
     required this.status,
     this.breakTimer,
     required this.estimatedWaitMinutes,
-    required this.verificationStatus,
+    this.verificationStatus = 'approved',
+    this.storeName = '',
+    this.isActive = true,
     this.panCard = 'N/A',
     this.aadhaarNumber = 'N/A',
     this.bankAccount = 'N/A',
@@ -76,6 +83,28 @@ class AstrologerModel {
   String get imageUrl => photoUrl;
   bool get isOnline => status == 'online';
   double get pricePerMin => consultationFee;
+
+  /// Returns an appropriate [ImageProvider] for a network URL or base64 data URI,
+  /// or `null` when empty/invalid so widgets can render a default avatar cleanly.
+  static ImageProvider? imageProviderFor(String? rawUrl) {
+    final url = rawUrl?.trim() ?? '';
+    if (url.isEmpty) return null;
+    if (url.startsWith('data:image')) {
+      final commaIdx = url.indexOf(',');
+      if (commaIdx != -1 && commaIdx + 1 < url.length) {
+        try {
+          return MemoryImage(base64Decode(url.substring(commaIdx + 1)));
+        } catch (_) {
+          return null;
+        }
+      }
+      return null;
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return NetworkImage(url);
+    }
+    return null;
+  }
 
   // Calculate 20% platform commission
   double get platformCommission => totalEarnings * 0.20;
@@ -103,6 +132,8 @@ class AstrologerModel {
       'breakTimer': breakTimer,
       'estimatedWaitMinutes': estimatedWaitMinutes,
       'verificationStatus': verificationStatus,
+      'storeName': storeName,
+      'isActive': isActive,
       'panCard': panCard,
       'aadhaarNumber': aadhaarNumber,
       'bankAccount': bankAccount,
@@ -140,6 +171,8 @@ class AstrologerModel {
       breakTimer: map['breakTimer'],
       estimatedWaitMinutes: map['estimatedWaitMinutes'] ?? 0,
       verificationStatus: map['verificationStatus'] ?? 'approved',
+      storeName: map['storeName'] ?? '',
+      isActive: map['isActive'] is bool ? map['isActive'] as bool : true,
       panCard: map['panCard'] ?? '',
       aadhaarNumber: map['aadhaarNumber'] ?? '',
       bankAccount: map['bankAccount'] ?? '',

@@ -13,6 +13,8 @@ import 'screens/admin/admin_terms_cms_screen.dart';
 import 'screens/admin/admin_panchang_cms_screen.dart';
 import 'screens/admin/admin_suba_muhurtham_cms_screen.dart';
 import 'screens/admin/admin_planet_positions_cms_screen.dart';
+import 'screens/admin/astrologer_directory_admin_screen.dart';
+import 'screens/directory/astrologer_directory_screen.dart';
 import 'screens/magazine/magazine_feed_screen.dart';
 import 'screens/horoscope/horoscope_screen.dart';
 import 'screens/panchang/panchang_screen.dart';
@@ -217,6 +219,12 @@ class AstroDashaCareApp extends StatelessWidget {
                 onNavigate: (route) => Navigator.of(context).pushNamed(route),
               ),
             ),
+        '/admin_astrologer_directory': (context) => _guardedRoute(
+              context: context,
+              requiredRole: 'Admin',
+              child: const AstrologerDirectoryAdminScreen(),
+            ),
+        '/astrologer_directory': (context) => const AstrologerDirectoryScreen(),
         '/admin_magazine': (context) => _guardedRoute(
               context: context,
               requiredRole: 'Admin',

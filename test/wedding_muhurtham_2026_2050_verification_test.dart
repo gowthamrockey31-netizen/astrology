@@ -119,8 +119,22 @@ void main() {
       expect(withLagnaWindows, equals(13));
     });
 
-    test('4. Dynamic Wedding evaluation works across 2026-2050 without hardcoded year lists', () {
+    test('4. Dynamic Wedding evaluation works across all 25 years (2026-2050) x 12 months without hardcoded year lists', () {
       for (int year = 2026; year <= 2050; year++) {
+        for (int month = 1; month <= 12; month++) {
+          for (final day in const [5, 15, 25]) {
+            final d = DateTime(year, month, day);
+            final res = engine.calculate(
+              date: d,
+              location: chennai,
+              category: MuhurthaCategory.marriage,
+            );
+            expect(res.date.year, equals(year));
+            expect(res.date.month, equals(month));
+            expect(res.date.day, equals(day));
+          }
+        }
+
         // Check a Maasi sample (Feb 25) is never rejected for month in Wedding mode
         final maasiSample = engine.calculate(
           date: DateTime(year, 2, 25),
@@ -139,6 +153,24 @@ void main() {
         expect(margazhiSample.level2Avoidance.monthCheck.isSuitable, isFalse,
             reason: 'Margazhi in $year must remain avoided');
       }
+
+      // Ensure consecutive years do not duplicate the same monthly date lists
+      List<int> suitableDaysInMonth(int year, int month) {
+        final daysInMonth = DateTime(year, month + 1, 0).day;
+        final out = <int>[];
+        for (int day = 1; day <= daysInMonth; day++) {
+          final res = engine.calculate(
+            date: DateTime(year, month, day),
+            location: chennai,
+            category: MuhurthaCategory.marriage,
+          );
+          if (res.isGeneralDaySuitable) out.add(day);
+        }
+        return out;
+      }
+
+      expect(suitableDaysInMonth(2027, 1), isNot(equals(suitableDaysInMonth(2026, 1))));
+      expect(suitableDaysInMonth(2028, 12), isNot(equals(suitableDaysInMonth(2027, 12))));
     });
   });
 }

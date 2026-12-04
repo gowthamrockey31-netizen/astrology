@@ -176,14 +176,18 @@ class KavippuCalculator {
     final int rasiIdx = kavippuRasi1 - 1;
 
     // 5. 5-minute interval progression moving ANTI-CLOCKWISE
-    double degInRasi = 30.0 - degInSlot;
+    final double rawDegInRasi = 30.0 - degInSlot;
+    double degInRasi = rawDegInRasi;
     if (degInRasi >= 30.0) degInRasi = 29.9999;
     if (degInRasi < 0.0) degInRasi = 0.0;
 
     final double kavippuLon = normalize(rasiIdx * 30.0 + degInRasi);
 
-    // Derived Star & Pada
-    final totalMinutes = kavippuLon * 60.0;
+    // Derived Star & Pada (preserve exact boundary longitude at :00/5-min boundary)
+    final double nakLon = rawDegInRasi >= 30.0
+        ? normalize((rasiIdx + 1) * 30.0)
+        : kavippuLon;
+    final totalMinutes = nakLon * 60.0;
     final padaIndex = (totalMinutes / 200.0).floor().clamp(0, 107);
     final nakIdx = (padaIndex ~/ 4).clamp(0, 26);
     final pada = (padaIndex % 4) + 1;

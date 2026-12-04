@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import '../models/terms_model.dart';
 import '../models/astrologer_model.dart';
 import '../models/magazine_model.dart';
 import '../models/horoscope_model.dart';
 import '../services/mock_data_service.dart';
 import '../services/api_service.dart';
+import '../services/astrologer_storage.dart';
+import '../services/auth_service.dart';
+import '../services/local_database_service.dart';
 
 class FirestoreService {
   // Terms & Conditions (Admin editable, saved in MongoDB)
@@ -51,39 +56,123 @@ class FirestoreService {
     return true;
   }
 
+  static const String _astrologersStateKey = 'astrodashacare_astrologers_v1';
+  static bool _astrologersLoadedFromStorage = false;
+
+  static void _requireAdminForAstrologerMutation() {
+    if (!AuthService.isAdmin) {
+      throw StateError('Unauthorized: Only Admin users can modify astrologer profiles.');
+    }
+  }
+
+  @visibleForTesting
+  static void resetAstrologerStorageCacheForTest() {
+    _astrologersLoadedFromStorage = false;
+  }
+
+  static Future<void> _hydrateAstrologersFromStorage() async {
+    if (_astrologersLoadedFromStorage) return;
+    _astrologersLoadedFromStorage = true;
+
+    String? rawJson;
+    if (kIsWeb) {
+      rawJson = AstrologerStorage.loadData();
+    } else if (LocalDatabaseService().isSupported) {
+      try {
+        rawJson = await LocalDatabaseService().getStateValue(_astrologersStateKey);
+      } catch (_) {}
+    }
+
+    if (rawJson != null && rawJson.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawJson);
+        if (decoded is List && decoded.isNotEmpty) {
+          final parsed = decoded
+              .map((item) => AstrologerModel.fromMap(Map<String, dynamic>.from(item)))
+              .toList();
+          MockDataService.astrologers
+            ..clear()
+            ..addAll(parsed);
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> _persistAstrologers() async {
+    final jsonStr = jsonEncode(MockDataService.astrologers.map((e) => e.toMap()).toList());
+    if (kIsWeb) {
+      AstrologerStorage.saveData(jsonStr);
+    } else if (LocalDatabaseService().isSupported) {
+      await LocalDatabaseService().setStateValue(_astrologersStateKey, jsonStr);
+    }
+  }
+
   // Astrologers CRUD & Verification
-  static Future<List<AstrologerModel>> fetchAstrologers() async {
+  static Future<List<AstrologerModel>> fetchAstrologers({bool includeInactive = true}) async {
     final list = await ApiService.fetchAstrologers();
     if (list.isNotEmpty) {
-      MockDataService.astrologers.clear();
-      MockDataService.astrologers.addAll(list);
-      return list;
+      MockDataService.astrologers
+        ..clear()
+        ..addAll(list);
+      _astrologersLoadedFromStorage = true;
+      await _persistAstrologers();
+    } else {
+      await _hydrateAstrologersFromStorage();
     }
-    return List.from(MockDataService.astrologers);
+
+    final all = List<AstrologerModel>.from(MockDataService.astrologers);
+    if (includeInactive) return all;
+    return all.where((a) => a.isActive && a.verificationStatus != 'rejected').toList();
   }
 
   static Future<bool> addAstrologer(AstrologerModel ast) async {
+    _requireAdminForAstrologerMutation();
+    await _hydrateAstrologersFromStorage();
+
+    final emailNorm = ast.email.trim().toLowerCase();
+    if (MockDataService.astrologers.any((a) => a.email.trim().toLowerCase() == emailNorm)) {
+      throw StateError("Email '$emailNorm' is already assigned to another astrologer.");
+    }
+
     MockDataService.astrologers.insert(0, ast);
+    await _persistAstrologers();
     await ApiService.addAstrologer(ast);
     return true;
   }
 
   static Future<bool> editAstrologer(AstrologerModel updatedAst) async {
-    final index = MockDataService.astrologers.indexWhere((a) => a.id == updatedAst.id);
-    if (index != -1) {
-      MockDataService.astrologers[index] = updatedAst;
+    _requireAdminForAstrologerMutation();
+    await _hydrateAstrologersFromStorage();
+
+    final emailNorm = updatedAst.email.trim().toLowerCase();
+    if (MockDataService.astrologers.any(
+      (a) => a.id != updatedAst.id && a.email.trim().toLowerCase() == emailNorm,
+    )) {
+      throw StateError("Email '$emailNorm' is already assigned to another astrologer.");
     }
+
+    final index = MockDataService.astrologers.indexWhere((a) => a.id == updatedAst.id);
+    if (index == -1) {
+      throw StateError('Astrologer record not found.');
+    }
+    MockDataService.astrologers[index] = updatedAst;
+    await _persistAstrologers();
     await ApiService.editAstrologer(updatedAst);
     return true;
   }
 
   static Future<bool> deleteAstrologer(String id) async {
+    _requireAdminForAstrologerMutation();
+    await _hydrateAstrologersFromStorage();
     MockDataService.astrologers.removeWhere((a) => a.id == id);
+    await _persistAstrologers();
     await ApiService.deleteAstrologer(id);
     return true;
   }
 
   static Future<bool> approveAstrologer(String id) async {
+    _requireAdminForAstrologerMutation();
+    await _hydrateAstrologersFromStorage();
     final index = MockDataService.astrologers.indexWhere((a) => a.id == id);
     if (index != -1) {
       final current = MockDataService.astrologers[index];
@@ -91,12 +180,15 @@ class FirestoreService {
         ...current.toMap(),
         'verificationStatus': 'approved',
       });
+      await _persistAstrologers();
     }
     await ApiService.approveAstrologer(id);
     return true;
   }
 
   static Future<bool> rejectAstrologer(String id) async {
+    _requireAdminForAstrologerMutation();
+    await _hydrateAstrologersFromStorage();
     final index = MockDataService.astrologers.indexWhere((a) => a.id == id);
     if (index != -1) {
       final current = MockDataService.astrologers[index];
