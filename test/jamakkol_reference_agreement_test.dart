@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:astrocall/services/astrology_calculator.dart';
 import 'package:astrocall/jamakkol_prasannam/engine/jamakkol_engine.dart';
 import 'package:astrocall/jamakkol_prasannam/models/jamakkol_models.dart';
 import 'package:astrocall/jamakkol_prasannam/models/jamakkol_planet_models.dart';
@@ -131,7 +132,7 @@ void main() {
       // 1. Core Pillars
       expect(state.udayam.rasiIndex, equals(7)); // Viruchigam
       expect(state.udayam.nakshatraTa, equals('அனுஷம்'));
-      expect(state.udayam.pada, equals(1)); // Anusham-1
+      expect(state.udayam.pada, equals(2)); // Anusham-2 under proportional sunrise-sunset Udayam
 
       expect(state.arudam.rasiIndex, equals(4)); // Simmam
       expect(state.arudam.nakshatraTa, equals('மகம்'));
@@ -326,10 +327,16 @@ void main() {
       final cellKanniSpecial = state.specialPointsByRasi[5] ?? [];
       expect(cellKanniSpecial.any((p) => p.type == SpecialPointType.mrityu), isTrue, reason: 'Kanni must have Mrityu');
 
-      // 4. Tamil Month & Sunrise
+      // 4. Tamil Month & Sunrise (matches Daily Calendar AstrologyCalculator.calculateSunriseSunset)
+      final dailySun = AstrologyCalculator.calculateSunriseSunset(
+        dt,
+        location.latitude,
+        location.longitude,
+        location.timezone,
+      );
       expect(state.tamilMonth, equals('ஐப்பசி'));
-      expect(state.sunrise.hour, equals(5));
-      expect(state.sunrise.minute, equals(58));
+      expect(state.sunrise, equals(dailySun['sunrise']));
+      expect(state.sunset, equals(dailySun['sunset']));
     });
   });
 }

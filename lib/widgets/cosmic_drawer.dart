@@ -130,15 +130,9 @@ class CosmicDrawer extends StatelessWidget {
                   ],
 
                   _buildDrawerItem(
-                    icon: Icons.dashboard_customize_rounded,
-                    title: 'விரைவு ஆலோசனை (Quick Consultation)',
-                    subtitle: '4-Slot Mobile View & குடும்ப ஜாதகங்கள் (Max 5)',
-                    onTap: () => onSelectRoute('/quick_consultation'),
-                  ),
-                  _buildDrawerItem(
                     icon: Icons.people_alt_rounded,
                     title: 'குடும்ப ஜாதகங்கள் (Family Profiles)',
-                    subtitle: 'Offline Saved Profiles (Max 5) & Switching',
+                    subtitle: 'Offline Saved Profiles & Switching',
                     onTap: () => onSelectRoute('/family_profiles'),
                   ),
 
@@ -183,12 +177,6 @@ class CosmicDrawer extends StatelessWidget {
                     title: 'பிருகு நந்தி நாடி',
                     subtitle: 'BNN Method (1,5,9 → 3,11 → 7 → 2 → 12)',
                     onTap: () => onSelectRoute('/bnn_method1'),
-                  ),
-                  _buildDrawerItem(
-                    icon: Icons.alt_route_rounded,
-                    title: 'பிருகு நந்தி நாடி - BNN Method 2',
-                    subtitle: 'BNN Method 2 (காரகத்துவம் & சேர்க்கை விதிகள்)',
-                    onTap: () => onSelectRoute('/bnn_method_2'),
                   ),
                   _buildDrawerItem(
                     icon: Icons.calculate_rounded,

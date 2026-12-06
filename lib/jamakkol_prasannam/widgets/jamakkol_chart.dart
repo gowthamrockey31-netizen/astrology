@@ -438,22 +438,54 @@ class JamakkolChartWidget extends StatelessWidget {
     );
   }
 
+  /// Maps a Jamakkol outer planet's 360° [absoluteLongitude] to its exact
+  /// 45° octant perimeter slot `(borderSide, col, row)` around the 4x4 Rasi grid:
+  /// - Top (horizontal): Meenam (col 0), Mesham (col 1), Mithunam (col 3)
+  /// - Right (vertical): Katakam (row 1)
+  /// - Bottom (horizontal): Kanni (col 3), Thulam (col 2), Dhanusu (col 0)
+  /// - Left (vertical): Makaram (row 2)
+  /// This ensures the 8 outer planets occupy the 8 distinct perimeter slots
+  /// and never appear opposite the 4 Fixed signs (1, 4, 7, 10).
+  static ({int borderSide, int col, int row}) _perimeterSlotForLongitude(
+      double absoluteLongitude) {
+    final norm = (absoluteLongitude % 360.0 + 360.0) % 360.0;
+    final octant = (norm / 45.0).floor() % 8;
+    switch (octant) {
+      case 7: // 315°..360° -> Meenam (Top col 0)
+        return (borderSide: 0, col: 0, row: 0);
+      case 0: // 0°..45° -> Mesham (Top col 1)
+        return (borderSide: 0, col: 1, row: 0);
+      case 1: // 45°..90° -> Mithunam (Top col 3)
+        return (borderSide: 0, col: 3, row: 0);
+      case 2: // 90°..135° -> Katakam (Right row 1)
+        return (borderSide: 1, col: 3, row: 1);
+      case 3: // 135°..180° -> Kanni (Bottom col 3)
+        return (borderSide: 2, col: 3, row: 3);
+      case 4: // 180°..225° -> Thulam (Bottom col 2)
+        return (borderSide: 2, col: 2, row: 3);
+      case 5: // 225°..270° -> Dhanusu (Bottom col 0)
+        return (borderSide: 2, col: 0, row: 3);
+      case 6: // 270°..315° -> Makaram (Left row 2)
+      default:
+        return (borderSide: 3, col: 0, row: 2);
+    }
+  }
+
   /// Builds the 8 Jamakkol Outer Planets around the 4 borders:
   /// - Top border: horizontal rectangle badges above Meenam (col 0), Mesham (col 1), Mithunam (col 3)
-  /// - Right border: horizontal rectangle badge beside Katakam (row 1)
+  /// - Right border: vertical rectangle badge beside Katakam (row 1)
   /// - Bottom border: horizontal rectangle badges below Dhanusu (col 0), Thulaam (col 2), Kanni (col 3)
-  /// - Left border: horizontal rectangle badge beside Makaram (row 2)
-  /// All badges are in horizontal position with rectangular shape.
-  /// Uses sector grouping so pills never touch or overlap.
-  /// If badges exceed boundaries, FittedBox automatically scales down to fit without clipping or overflow.
+  /// - Left border: vertical rectangle badge beside Makaram (row 2)
+  /// Uses octant grouping so pills never touch or overlap, and FittedBox scales
+  /// badges cleanly to fit within each boundary.
   List<Widget> _buildOuterPlanetBadges(double chartSize, double padding, double innerGridSize) {
     final List<Widget> widgets = [];
     final cellSize = innerGridSize / 4.0;
 
-    // Group outer planets by sector to prevent any overlap
     final Map<String, List<JamakkolPlanet>> sectorMap = {};
     for (final jp in state.jamakkolPlanets) {
-      final key = '${jp.borderSide}_${jp.gridCol}_${jp.gridRow}';
+      final slot = _perimeterSlotForLongitude(jp.absoluteLongitude);
+      final key = '${slot.borderSide}_${slot.col}_${slot.row}';
       sectorMap.putIfAbsent(key, () => []).add(jp);
     }
 
@@ -497,13 +529,16 @@ class JamakkolChartWidget extends StatelessWidget {
           break;
       }
 
-      final content = planets.length == 1
-          ? _buildOuterPlanetPill(planets.first)
+      final bool isSide = borderSide == 1 || borderSide == 3;
+      final Widget content = planets.length == 1
+          ? _buildOuterPlanetPill(planets.first, isCompact: isSide)
           : Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
-              children: planets.map((p) => _buildOuterPlanetPill(p)).toList(),
+              children: planets
+                  .map((p) => _buildOuterPlanetPill(p, isCompact: isSide))
+                  .toList(),
             );
 
       widgets.add(
@@ -512,11 +547,17 @@ class JamakkolChartWidget extends StatelessWidget {
           top: top,
           width: width,
           height: height,
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
-              child: content,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isSide ? 2.0 : 2.0,
+              vertical: isSide ? 4.0 : 1.0,
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: content,
+              ),
             ),
           ),
         ),
@@ -526,11 +567,14 @@ class JamakkolChartWidget extends StatelessWidget {
     return widgets;
   }
 
-  Widget _buildOuterPlanetPill(JamakkolPlanet jp) {
+  Widget _buildOuterPlanetPill(JamakkolPlanet jp, {bool isCompact = false}) {
     final isCurrentLord = jp.isCurrentJamamLord;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 1.0, horizontal: 1.0),
-      padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 2.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 3.5 : 4.5,
+        vertical: isCompact ? 1.5 : 2.0,
+      ),
       decoration: BoxDecoration(
         color: isCurrentLord
             ? const Color(0xFFF59E0B)
@@ -556,7 +600,7 @@ class JamakkolChartWidget extends StatelessWidget {
         softWrap: false,
         style: TextStyle(
           color: isCurrentLord ? Colors.black : const Color(0xFFFDE68A),
-          fontSize: 8.0,
+          fontSize: isCompact ? 7.0 : 8.0,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.1,
         ),

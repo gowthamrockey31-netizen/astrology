@@ -37,7 +37,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // Scroll down inside drawer if needed
-    final drawerItem = find.text('🔮 KP Method Model 1');
+    final drawerItem = find.text('🌌 KP Method');
     expect(drawerItem, findsOneWidget);
 
     await tester.ensureVisible(drawerItem);
@@ -46,7 +46,7 @@ void main() {
     await tester.tap(drawerItem);
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(navigatedRoute, '/kp_method_model_1');
+    expect(navigatedRoute, '/kp_method_4');
   });
 
   testWidgets('Navigation: Dashboard Card triggers route navigation', (tester) async {

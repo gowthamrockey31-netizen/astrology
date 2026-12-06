@@ -51,8 +51,8 @@ void main() {
     // Tap on Ruling Planets tab
     await tester.tap(find.text('ஆளும் கிரகங்கள் (Ruling)'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('ஆளும் கிரகங்கள் (KP Ruling Planets)'), findsOneWidget);
-    expect(find.text('கிழமை நாதன் (Day Lord)'), findsOneWidget);
+    expect(find.text('ஆளும் கிரகங்கள்'), findsOneWidget);
+    expect(find.textContaining('நாள் அதிபதி:'), findsOneWidget);
 
     // Tap on Significators tab
     await tester.tap(find.text('காரகங்கள் & அட்வான்டேஜ்'));

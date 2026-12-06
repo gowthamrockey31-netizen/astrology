@@ -71,7 +71,7 @@
     observer.observe(document.body, { childList: true, subtree: true });
 
     // 3. Safety fallback timer so loading screen never hangs permanently
-    setTimeout(dismissLoading, 3500);
+    setTimeout(dismissLoading, 15000);
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

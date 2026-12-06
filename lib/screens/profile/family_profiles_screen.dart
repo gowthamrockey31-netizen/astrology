@@ -91,7 +91,7 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
               ),
             ),
             Text(
-              'Family Profiles & Switching (Max 5 Offline)',
+              'Family Profiles & Switching (Unlimited Offline)',
               style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
             ),
           ],
@@ -118,7 +118,7 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '$count / 5',
+                  '$count',
                   style: GoogleFonts.outfit(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
@@ -175,71 +175,13 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'அதிகபட்சம் 5 குடும்ப உறுப்பினர்களின் ஜாதகங்களைச் சேமித்து இணையம் இன்றியே விரைவாக மாற்றிக்கொள்ளலாம்.',
+                            'குடும்ப உறுப்பினர்களின் ஜாதகங்களைச் சேமித்து இணையம் இன்றியே விரைவாக மாற்றிக்கொள்ளலாம்.',
                             style: GoogleFonts.outfit(fontSize: 11, color: Colors.white70),
                           ),
                         ],
                       ),
                     ),
                   ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 4-Slot Quick Consultation Banner
-              InkWell(
-                onTap: () => Navigator.of(context).pushNamed('/quick_consultation'),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardSurface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primaryGold, width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryGold.withOpacity(0.12),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryGold.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.dashboard_customize_rounded, color: AppColors.lightGold, size: 24),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '4-ஸ்லாட் விரைவு ஆலோசனை பார்வை',
-                              style: GoogleFonts.cinzel(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.lightGold,
-                              ),
-                            ),
-                            Text(
-                              'Slot 1: தகவல் • Slot 2: ராசி • Slot 3: KP நாதர்கள் • Slot 4: தசா புத்தி',
-                              style: GoogleFonts.outfit(fontSize: 10.5, color: AppColors.textSecondary),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.lightGold),
-                    ],
-                  ),
                 ),
               ),
 
@@ -259,7 +201,7 @@ class _FamilyProfilesScreenState extends State<FamilyProfilesScreen> {
                     ),
                   ),
                   Text(
-                    '$count / 5',
+                    '$count',
                     style: GoogleFonts.outfit(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

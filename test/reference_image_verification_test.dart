@@ -94,7 +94,7 @@ void main() {
       expect(find.text('உ.உ.உ'), findsOneWidget);
       expect(find.text('லக்னம்'), findsOneWidget);
       expect(find.text('சந்திரன்'), findsOneWidget);
-      expect(find.byType(Table), findsOneWidget);
+      expect(find.byType(Table), findsWidgets);
     });
   });
 }

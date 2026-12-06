@@ -167,7 +167,7 @@ class _FamilyProfilesSheetState extends State<FamilyProfilesSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Family Profiles (${profiles.length}/${ProfileService.maxProfiles})',
+                      'Family Profiles (${profiles.length})',
                       style: GoogleFonts.outfit(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -411,9 +411,7 @@ class _FamilyProfilesSheetState extends State<FamilyProfilesSheet> {
                   size: 20,
                 ),
                 label: Text(
-                  isFull
-                      ? 'அதிகபட்சம் 5 ஜாதகங்கள் நிறைவடைந்தது'
-                      : 'புதிய குடும்ப ஜாதகம் சேர்க்க (${profiles.length}/5)',
+                  'புதிய குடும்ப ஜாதகம் சேர்க்க (${profiles.length})',
                   style: GoogleFonts.outfit(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
+import '../../services/auth_service.dart';
+import '../../services/daily_panchangam_notification_service.dart';
 import '../../services/local_database_service.dart';
-import '../../services/profile_service.dart';
 import '../../widgets/astro_card.dart';
 import '../../widgets/cosmic_background.dart';
 
@@ -17,15 +18,20 @@ class NotificationSettingsScreen extends StatefulWidget {
 class _NotificationSettingsScreenState
     extends State<NotificationSettingsScreen> {
   final LocalDatabaseService _db = LocalDatabaseService();
+  final DailyPanchangamNotificationService _notifService =
+      DailyPanchangamNotificationService();
 
   bool _dailyPanchangamAlerts = true;
+  int _notifHour = 6;
+  int _notifMinute = 0;
+  String _notifLanguage = 'ta';
   bool _rahuKalamReminders = true;
   bool _consultationUpdates = true;
   bool _transitAlerts = false;
   bool _loading = true;
 
   String _stateKey(String name) =>
-      'notif_${ProfileService().currentOwnerUserId}_$name';
+      'notif_${AuthService.currentUser?.id ?? 'default_usr'}_$name';
 
   @override
   void initState() {
@@ -35,26 +41,79 @@ class _NotificationSettingsScreenState
 
   Future<void> _loadPreferences() async {
     try {
+      final dailyPrefs = await _notifService.loadPreferences();
+      String? rahu;
+      String? consult;
+      String? transit;
       if (_db.isSupported) {
-        final panchang = await _db.getStateValue(_stateKey('panchang'));
-        final rahu = await _db.getStateValue(_stateKey('rahu'));
-        final consult = await _db.getStateValue(_stateKey('consult'));
-        final transit = await _db.getStateValue(_stateKey('transit'));
-        if (mounted) {
-          setState(() {
-            if (panchang != null) _dailyPanchangamAlerts = panchang == 'true';
-            if (rahu != null) _rahuKalamReminders = rahu == 'true';
-            if (consult != null) _consultationUpdates = consult == 'true';
-            if (transit != null) _transitAlerts = transit == 'true';
-            _loading = false;
-          });
-          return;
-        }
+        rahu = await _db.getStateValue(_stateKey('rahu'));
+        consult = await _db.getStateValue(_stateKey('consult'));
+        transit = await _db.getStateValue(_stateKey('transit'));
+      }
+      if (mounted) {
+        setState(() {
+          _dailyPanchangamAlerts = dailyPrefs.enabled;
+          _notifHour = dailyPrefs.hour;
+          _notifMinute = dailyPrefs.minute;
+          _notifLanguage = dailyPrefs.language;
+          if (rahu != null) _rahuKalamReminders = rahu == 'true';
+          if (consult != null) _consultationUpdates = consult == 'true';
+          if (transit != null) _transitAlerts = transit == 'true';
+          _loading = false;
+        });
+        return;
       }
     } catch (_) {}
     if (mounted) {
       setState(() => _loading = false);
     }
+  }
+
+  Future<void> _saveDailyPreferences() async {
+    await _notifService.savePreferences(
+      DailyNotificationPreferences(
+        enabled: _dailyPanchangamAlerts,
+        hour: _notifHour,
+        minute: _notifMinute,
+        language: _notifLanguage,
+      ),
+    );
+  }
+
+  Future<void> _pickNotificationTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _notifHour, minute: _notifMinute),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _notifHour = picked.hour;
+        _notifMinute = picked.minute;
+      });
+      await _saveDailyPreferences();
+    }
+  }
+
+  String _formatTimeOfDay(int hour, int minute) {
+    final h12 = hour % 12 == 0 ? 12 : hour % 12;
+    final mStr = minute.toString().padLeft(2, '0');
+    final period = hour >= 12 ? 'PM' : 'AM';
+    return '${h12.toString().padLeft(2, '0')}:$mStr $period';
+  }
+
+  Future<void> _sendTestNotification() async {
+    final content = await _notifService.showTestNotification();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.backgroundMid,
+        content: Text(
+          '${content.title}\n${content.body}',
+          style: GoogleFonts.poppins(color: AppColors.textPrimary, fontSize: 12),
+        ),
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   Future<void> _savePreference(String name, bool value) async {
@@ -106,9 +165,10 @@ class _NotificationSettingsScreenState
                       value: _dailyPanchangamAlerts,
                       onChanged: (val) {
                         setState(() => _dailyPanchangamAlerts = val);
-                        _savePreference('panchang', val);
+                        _saveDailyPreferences();
                       },
                     ),
+                    _buildDailyScheduleCard(),
                     _buildToggleCard(
                       icon: Icons.access_time_rounded,
                       title: 'Rahu Kalam & Yamagandam Reminders',
@@ -144,6 +204,119 @@ class _NotificationSettingsScreenState
                     ),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDailyScheduleCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: AstroCard(
+        hasGlow: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.schedule_rounded,
+                    color: AppColors.lightGold, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Notification Time',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed:
+                      _dailyPanchangamAlerts ? _pickNotificationTime : null,
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(
+                      color: AppColors.primaryGold.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    _formatTimeOfDay(_notifHour, _notifMinute),
+                    style: GoogleFonts.poppins(
+                      color: AppColors.lightGold,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.translate_rounded,
+                    color: AppColors.lightGold, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Notification Language',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text('தமிழ்'),
+                  selected: _notifLanguage == 'ta',
+                  selectedColor: AppColors.primaryGold,
+                  labelStyle: TextStyle(
+                    color: _notifLanguage == 'ta'
+                        ? Colors.black
+                        : AppColors.lightGold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) {
+                    setState(() => _notifLanguage = 'ta');
+                    _saveDailyPreferences();
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('English'),
+                  selected: _notifLanguage == 'en',
+                  selectedColor: AppColors.primaryGold,
+                  labelStyle: TextStyle(
+                    color: _notifLanguage == 'en'
+                        ? Colors.black
+                        : AppColors.lightGold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) {
+                    setState(() => _notifLanguage = 'en');
+                    _saveDailyPreferences();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _sendTestNotification,
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Send Test Notification'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryGold,
+                  foregroundColor: AppColors.textDark,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

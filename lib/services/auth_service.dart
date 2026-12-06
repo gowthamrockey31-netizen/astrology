@@ -3,7 +3,9 @@ import 'package:astrocall/models/user_model.dart';
 import 'package:astrocall/models/astrologer_model.dart';
 import 'package:astrocall/core/utils/astrology_calculator.dart';
 import 'package:astrocall/services/api_service.dart';
+import 'package:astrocall/services/local_database_service.dart';
 import 'package:astrocall/services/mock_data_service.dart';
+import 'package:astrocall/services/profile_service.dart';
 
 class AuthResult {
   final bool isSuccess;
@@ -23,9 +25,11 @@ class AuthResult {
 
 class AuthService {
   static UserModel? _currentUser;
+  static String? _authenticatedUserId;
   static String _activeRole = 'User';
 
   static UserModel? get currentUser => _currentUser;
+  static String? get authenticatedUserId => _authenticatedUserId;
   static String get activeRole => _activeRole;
   static bool get isAdmin => _activeRole.toLowerCase() == 'admin' || (_currentUser?.role.toLowerCase() == 'admin');
 
@@ -52,6 +56,14 @@ class AuthService {
 
     if (apiUser != null) {
       _currentUser = apiUser;
+      _authenticatedUserId = apiUser.id;
+      await LocalDatabaseService().saveOrUpdateUserAccount(
+        identifier: cleanInput,
+        user: apiUser,
+        plainPassword: cleanPassword,
+      );
+      await LocalDatabaseService().setStateValue('current_user_id', apiUser.id);
+      await ProfileService().switchUser(apiUser);
       return AuthResult(
         isSuccess: true,
         message: 'Welcome back to AstroDashaCare!',
@@ -92,6 +104,14 @@ class AuthService {
           role: 'Astrologer',
           profilePhoto: matchingAst.photoUrl,
         );
+        _authenticatedUserId = _currentUser!.id;
+        await LocalDatabaseService().saveOrUpdateUserAccount(
+          identifier: cleanInput,
+          user: _currentUser!,
+          plainPassword: cleanPassword,
+        );
+        await LocalDatabaseService().setStateValue('current_user_id', _currentUser!.id);
+        await ProfileService().switchUser(_currentUser!);
         return AuthResult(
           isSuccess: true,
           message: 'Welcome back, ${matchingAst.name}!',
@@ -106,34 +126,60 @@ class AuthService {
       }
     }
 
-    // Offline / Local fallback for User or Admin
-    final defaultDob = DateTime(1995, 8, 15);
-    final zodiac = AstrologyCalculator.calculateZodiac(defaultDob);
-    final nakshatra = AstrologyCalculator.calculateNakshatra(defaultDob, '08:30 AM');
-    final lagna = AstrologyCalculator.calculateLagna('08:30 AM');
+    // Offline / Local fallback for User or Admin (with per-user isolation & salted password verification)
+    final db = LocalDatabaseService();
+    final existingAccount = await db.getUserByIdentifier(cleanInput);
+    if (existingAccount != null) {
+      if (!LocalDatabaseService.verifyPassword(
+        cleanPassword,
+        existingAccount.passwordSalt,
+        existingAccount.passwordHash,
+      )) {
+        return AuthResult(
+          isSuccess: false,
+          message: 'Invalid password for this account.',
+        );
+      }
+      _currentUser = existingAccount.user;
+    } else {
+      final defaultDob = DateTime(1995, 8, 15);
+      final zodiac = AstrologyCalculator.calculateZodiac(defaultDob);
+      final nakshatra = AstrologyCalculator.calculateNakshatra(defaultDob, '08:30 AM');
+      final lagna = AstrologyCalculator.calculateLagna('08:30 AM');
 
-    _currentUser = UserModel(
-      id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-      name: role == 'Admin' ? 'AstroDashaCare Admin' : 'Divine Seeker',
-      mobile: cleanInput,
-      email: cleanInput.contains('@') ? cleanInput : '',
-      gender: 'Male',
-      dob: '1995-08-15',
-      timeOfBirth: '08:30 AM',
-      placeOfBirth: 'Chennai, TN',
-      city: 'Chennai',
-      state: 'Tamil Nadu',
-      country: 'India',
-      zodiac: zodiac,
-      nakshatra: nakshatra,
-      lagna: lagna,
-      walletBalance: role == 'Admin' ? 99999.0 : 750.0,
-      role: role,
-      profilePhoto: '',
-      latitude: 13.0827,
-      longitude: 80.2707,
-      timezone: 5.5,
-    );
+      _currentUser = UserModel(
+        id: LocalDatabaseService.deterministicUserId(cleanInput),
+        name: role == 'Admin' ? 'AstroDashaCare Admin' : 'Divine Seeker',
+        mobile: cleanInput,
+        email: cleanInput.contains('@') ? cleanInput : '',
+        gender: 'Male',
+        dob: '1995-08-15',
+        timeOfBirth: '08:30 AM',
+        placeOfBirth: 'Chennai, TN',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        country: 'India',
+        zodiac: zodiac,
+        nakshatra: nakshatra,
+        lagna: lagna,
+        walletBalance: role == 'Admin' ? 99999.0 : 750.0,
+        role: role,
+        profilePhoto: '',
+        latitude: 13.0827,
+        longitude: 80.2707,
+        timezone: 5.5,
+      );
+
+      await db.saveOrUpdateUserAccount(
+        identifier: cleanInput,
+        user: _currentUser!,
+        plainPassword: cleanPassword,
+      );
+    }
+
+    _authenticatedUserId = _currentUser!.id;
+    await db.setStateValue('current_user_id', _currentUser!.id);
+    await ProfileService().switchUser(_currentUser!);
 
     return AuthResult(
       isSuccess: true,
@@ -148,34 +194,46 @@ class AuthService {
     _activeRole = role;
     final apiUser = await ApiService.googleAuth(email, name, role: role);
 
+    final db = LocalDatabaseService();
     if (apiUser != null) {
       _currentUser = apiUser;
+      await db.saveOrUpdateUserAccount(identifier: email, user: apiUser);
     } else {
-      final defaultDob = DateTime(1995, 8, 15);
-      final zodiac = AstrologyCalculator.calculateZodiac(defaultDob);
-      final nakshatra = AstrologyCalculator.calculateNakshatra(defaultDob, '08:30 AM');
-      final lagna = AstrologyCalculator.calculateLagna('08:30 AM');
+      final existingAccount = await db.getUserByIdentifier(email);
+      if (existingAccount != null) {
+        _currentUser = existingAccount.user;
+      } else {
+        final defaultDob = DateTime(1995, 8, 15);
+        final zodiac = AstrologyCalculator.calculateZodiac(defaultDob);
+        final nakshatra = AstrologyCalculator.calculateNakshatra(defaultDob, '08:30 AM');
+        final lagna = AstrologyCalculator.calculateLagna('08:30 AM');
 
-      _currentUser = UserModel(
-        id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
-        name: role == 'Admin' ? 'AstroDashaCare Admin' : name,
-        mobile: '+919876543210',
-        email: email,
-        gender: 'Male',
-        dob: '1995-08-15',
-        timeOfBirth: '08:30 AM',
-        placeOfBirth: 'Chennai, TN',
-        city: 'Chennai',
-        state: 'Tamil Nadu',
-        country: 'India',
-        zodiac: zodiac,
-        nakshatra: nakshatra,
-        lagna: lagna,
-        walletBalance: role == 'Admin' ? 99999.0 : 750.0,
-        role: role,
-        profilePhoto: '',
-      );
+        _currentUser = UserModel(
+          id: LocalDatabaseService.deterministicUserId(email),
+          name: role == 'Admin' ? 'AstroDashaCare Admin' : name,
+          mobile: '+919876543210',
+          email: email,
+          gender: 'Male',
+          dob: '1995-08-15',
+          timeOfBirth: '08:30 AM',
+          placeOfBirth: 'Chennai, TN',
+          city: 'Chennai',
+          state: 'Tamil Nadu',
+          country: 'India',
+          zodiac: zodiac,
+          nakshatra: nakshatra,
+          lagna: lagna,
+          walletBalance: role == 'Admin' ? 99999.0 : 750.0,
+          role: role,
+          profilePhoto: '',
+        );
+        await db.saveOrUpdateUserAccount(identifier: email, user: _currentUser!);
+      }
     }
+
+    _authenticatedUserId = _currentUser!.id;
+    await db.setStateValue('current_user_id', _currentUser!.id);
+    await ProfileService().switchUser(_currentUser!);
 
     return AuthResult(
       isSuccess: true,
@@ -215,18 +273,33 @@ class AuthService {
 
     final apiUser = await ApiService.register(cleanPhone, password, name: name, role: 'User');
 
+    final db = LocalDatabaseService();
     if (apiUser != null) {
       _currentUser = apiUser;
+      await db.saveOrUpdateUserAccount(
+        identifier: cleanPhone,
+        user: apiUser,
+        plainPassword: password,
+      );
     } else {
+      final existing = await db.getUserByIdentifier(cleanPhone);
+      if (existing != null) {
+        return AuthResult(
+          isSuccess: false,
+          message: 'An account with this mobile/email already exists locally. Please login.',
+        );
+      }
+
       final defaultDob = DateTime(1998, 5, 20);
       final zodiac = AstrologyCalculator.calculateZodiac(defaultDob);
       final nakshatra = AstrologyCalculator.calculateNakshatra(defaultDob, '07:15 AM');
       final lagna = AstrologyCalculator.calculateLagna('07:15 AM');
 
       _currentUser = UserModel(
-        id: 'usr_${DateTime.now().millisecondsSinceEpoch}',
+        id: LocalDatabaseService.deterministicUserId(cleanPhone),
         name: name,
         mobile: cleanPhone,
+        email: cleanPhone.contains('@') ? cleanPhone : '',
         gender: 'Male',
         dob: '1998-05-20',
         timeOfBirth: '07:15 AM',
@@ -241,7 +314,17 @@ class AuthService {
         role: 'User',
         profilePhoto: '',
       );
+
+      await db.saveOrUpdateUserAccount(
+        identifier: cleanPhone,
+        user: _currentUser!,
+        plainPassword: password,
+      );
     }
+
+    _authenticatedUserId = _currentUser!.id;
+    await db.setStateValue('current_user_id', _currentUser!.id);
+    await ProfileService().switchUser(_currentUser!);
 
     return AuthResult(
       isSuccess: true,
@@ -282,8 +365,31 @@ class AuthService {
     _currentUser = user;
   }
 
-  /// Logout
+  /// Restore the last logged-in user session from local SQLite database.
+  static Future<UserModel?> restoreSession() async {
+    final db = LocalDatabaseService();
+    if (!db.isSupported) return _currentUser;
+    final savedUserId = await db.getStateValue('current_user_id');
+    if (savedUserId == null || savedUserId.isEmpty) return null;
+    final account = await db.getUserById(savedUserId);
+    if (account != null) {
+      _currentUser = account.user;
+      _authenticatedUserId = account.userId;
+      _activeRole = account.role;
+      return _currentUser;
+    }
+    return null;
+  }
+
+  /// Logout (preserves all locally stored horoscope records for this user)
   static void logout() {
     _currentUser = null;
+    _authenticatedUserId = null;
+    _activeRole = 'User';
+    final db = LocalDatabaseService();
+    if (db.isOpen) {
+      unawaited(db.deleteStateValue('current_user_id'));
+    }
+    ProfileService().onUserLoggedOut();
   }
 }

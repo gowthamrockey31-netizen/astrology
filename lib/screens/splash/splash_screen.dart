@@ -4,7 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:astrocall/core/constants/app_constants.dart';
 import 'package:astrocall/core/theme/app_colors.dart';
 import 'package:astrocall/widgets/cosmic_background.dart';
+import 'package:astrocall/screens/daily_calendar/daily_calendar_screen.dart';
 import 'package:astrocall/screens/login/login_screen.dart';
+import 'package:astrocall/services/daily_panchangam_notification_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -23,6 +25,20 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   void _navigateToLogin() async {
+    final pendingDate =
+        DailyPanchangamNotificationService.consumePendingLaunchDate();
+    if (pendingDate != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _navigating) return;
+        _navigating = true;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => DailyCalendarScreen(initialDate: pendingDate),
+          ),
+        );
+      });
+      return;
+    }
     await Future.delayed(const Duration(milliseconds: 3200));
     _proceedToLogin();
   }

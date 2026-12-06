@@ -55,6 +55,7 @@ import 'modules/dhanishta_panchami/dhanishta_panchami.dart';
 import 'modules/nakshatra_prasannam/nakshatra_prasannam_screen.dart';
 import 'jamakkol_prasannam/screens/jamakkol_home_screen.dart';
 import 'services/profile_service.dart';
+import 'services/daily_panchangam_notification_service.dart';
 import 'screens/consultation/quick_consultation_screen.dart';
 import 'screens/profile/family_profiles_screen.dart';
 
@@ -64,6 +65,11 @@ void main() async {
     await ProfileService().initialize();
   } catch (e) {
     debugPrint('ProfileService initialization error: $e');
+  }
+  try {
+    await DailyPanchangamNotificationService().initialize();
+  } catch (e) {
+    debugPrint('NotificationService initialization error: $e');
   }
 
   // Cosmic System UI Overlay
@@ -163,6 +169,7 @@ class AstroDashaCareApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: DailyPanchangamNotificationService.navigatorKey,
       title: 'AstroDashaCare - Digital Consulting Center',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,

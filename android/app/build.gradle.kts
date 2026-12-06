@@ -11,6 +11,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -48,20 +49,35 @@ flutter {
     source = "../.."
 }
 
-tasks.matching { it.name == "assembleRelease" }.configureEach {
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+configurations.all {
+    resolutionStrategy {
+        force("androidx.core:core:1.16.0", "androidx.core:core-ktx:1.16.0")
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.configureEach {
     doLast {
-        val srcApk = File(project.layout.buildDirectory.get().asFile, "outputs/flutter-apk/app-release.apk")
-        val altSrcApk = File(project.layout.buildDirectory.get().asFile, "outputs/apk/release/app-release.apk")
+        val isRelease = name == "assembleRelease"
+        val apkName = if (isRelease) "app-release.apk" else "app-debug.apk"
+        val subFolder = if (isRelease) "release" else "debug"
+        val srcApk = File(project.layout.buildDirectory.get().asFile, "outputs/flutter-apk/$apkName")
+        val altSrcApk = File(project.layout.buildDirectory.get().asFile, "outputs/apk/$subFolder/$apkName")
         val targetDir = File(rootDir, "../build/app/outputs/flutter-apk")
-        val rootApk = File(rootDir, "../AstroDashaCare.apk")
-        val vName = flutter.versionName ?: "latest"
-        val versionedApk = File(rootDir, "../AstroDashaCare_v${vName}.apk")
         val finalSrc = if (srcApk.exists()) srcApk else altSrcApk
         if (finalSrc.exists()) {
             targetDir.mkdirs()
-            finalSrc.copyTo(File(targetDir, "app-release.apk"), overwrite = true)
-            finalSrc.copyTo(rootApk, overwrite = true)
-            finalSrc.copyTo(versionedApk, overwrite = true)
+            finalSrc.copyTo(File(targetDir, apkName), overwrite = true)
+            if (isRelease) {
+                val rootApk = File(rootDir, "../AstroDashaCare.apk")
+                val vName = flutter.versionName ?: "latest"
+                val versionedApk = File(rootDir, "../AstroDashaCare_v${vName}.apk")
+                finalSrc.copyTo(rootApk, overwrite = true)
+                finalSrc.copyTo(versionedApk, overwrite = true)
+            }
         }
     }
 }
