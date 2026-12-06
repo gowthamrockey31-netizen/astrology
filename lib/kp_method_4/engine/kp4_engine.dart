@@ -1,4 +1,7 @@
+// ignore_for_file: implementation_imports
 import 'dart:math';
+import 'package:astronomia/src/nutation/nutation.dart' as nut;
+import 'package:astronomia/src/sidereal/sidereal.dart' as sid;
 import '../../services/swiss_ephemeris_calculator.dart';
 import '../models/kp4_models.dart';
 import 'kp_method_4_relation_engine.dart';
@@ -380,14 +383,13 @@ class Kp4Engine {
     required double longitude,
     required double ayanamsa,
   }) {
-    final t = (jd - 2451545.0) / 36525.0;
-    final gmst = normalizeDegrees(
-      280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * t * t - (t * t * t) / 38710000.0,
-    );
-    final ramc = normalizeDegrees(gmst + longitude);
+    // Use the exact same GAST and true obliquity as SwissEphemerisCalculator
+    final gastSec = sid.apparent(jd);
+    final gastDeg = normalizeDegrees(gastSec / 240.0);
+    final ramc = normalizeDegrees(gastDeg + longitude);
 
-    final epsDeg = 23.4392911 - 0.0130042 * t - 0.00000016 * t * t;
-    final epsRad = epsDeg * (pi / 180.0);
+    final nutation = nut.nutation(jd);
+    final epsRad = nut.meanObliquity(jd) + nutation.dEps;
     final phiRad = latitude * (pi / 180.0);
     final thetaRad = ramc * (pi / 180.0);
 
@@ -403,55 +405,54 @@ class Kp4Engine {
     cuspsTrop[0] = ascTrop;
     cuspsTrop[9] = mcTrop;
 
-    if (latitude.abs() < 66.0) {
+    if ((tan(phiRad) * tan(epsRad)).abs() < 1.0) {
       cuspsTrop[10] = _calcIntermediatePlacidus(ramc + 30.0, 1.0 / 3.0, epsRad, phiRad);
       cuspsTrop[11] = _calcIntermediatePlacidus(ramc + 60.0, 2.0 / 3.0, epsRad, phiRad);
       cuspsTrop[1] = _calcIntermediatePlacidus(ramc + 120.0, 2.0 / 3.0, epsRad, phiRad);
       cuspsTrop[2] = _calcIntermediatePlacidus(ramc + 150.0, 1.0 / 3.0, epsRad, phiRad);
     } else {
-      double diff1 = (ascTrop - mcTrop);
-      if (diff1 < 0) diff1 += 360.0;
-      cuspsTrop[10] = (mcTrop + diff1 / 3.0) % 360.0;
-      cuspsTrop[11] = (mcTrop + (2.0 * diff1) / 3.0) % 360.0;
+      double diff1 = normalizeDegrees(ascTrop - mcTrop);
+      cuspsTrop[10] = normalizeDegrees(mcTrop + diff1 / 3.0);
+      cuspsTrop[11] = normalizeDegrees(mcTrop + (2.0 * diff1) / 3.0);
 
-      final icTrop = (mcTrop + 180.0) % 360.0;
-      double diff2 = (icTrop - ascTrop);
-      if (diff2 < 0) diff2 += 360.0;
-      cuspsTrop[1] = (ascTrop + diff2 / 3.0) % 360.0;
-      cuspsTrop[2] = (ascTrop + (2.0 * diff2) / 3.0) % 360.0;
+      final icTrop = normalizeDegrees(mcTrop + 180.0);
+      double diff2 = normalizeDegrees(icTrop - ascTrop);
+      cuspsTrop[1] = normalizeDegrees(ascTrop + diff2 / 3.0);
+      cuspsTrop[2] = normalizeDegrees(ascTrop + (2.0 * diff2) / 3.0);
     }
 
     // Opposite Cusps
-    cuspsTrop[3] = (cuspsTrop[9] + 180.0) % 360.0;
-    cuspsTrop[4] = (cuspsTrop[10] + 180.0) % 360.0;
-    cuspsTrop[5] = (cuspsTrop[11] + 180.0) % 360.0;
-    cuspsTrop[6] = (cuspsTrop[0] + 180.0) % 360.0;
-    cuspsTrop[7] = (cuspsTrop[1] + 180.0) % 360.0;
-    cuspsTrop[8] = (cuspsTrop[2] + 180.0) % 360.0;
+    cuspsTrop[3] = normalizeDegrees(cuspsTrop[9] + 180.0);
+    cuspsTrop[4] = normalizeDegrees(cuspsTrop[10] + 180.0);
+    cuspsTrop[5] = normalizeDegrees(cuspsTrop[11] + 180.0);
+    cuspsTrop[6] = normalizeDegrees(cuspsTrop[0] + 180.0);
+    cuspsTrop[7] = normalizeDegrees(cuspsTrop[1] + 180.0);
+    cuspsTrop[8] = normalizeDegrees(cuspsTrop[2] + 180.0);
 
     return cuspsTrop.map((trop) => normalizeDegrees(trop - ayanamsa)).toList();
   }
 
   static double _calcIntermediatePlacidus(double rDeg, double f, double epsRad, double phiRad) {
     final rRad = normalizeDegrees(rDeg) * (pi / 180.0);
+    final k = tan(phiRad) * tan(epsRad);
     double ra = rRad;
 
-    for (int iter = 0; iter < 20; iter++) {
-      final sinD = sin(epsRad) * sin(ra);
-      final tanD = sinD / sqrt(max(1e-10, 1.0 - sinD * sinD));
-      final dRa = f * asin((tan(phiRad) * tanD).clamp(-1.0, 1.0));
-      final nextRa = rRad + dRa;
-      if ((nextRa - ra).abs() < 1e-6) {
+    for (int iter = 0; iter < 50; iter++) {
+      // For a point on the ecliptic with right ascension ra:
+      // tan(delta) = tan(eps) * sin(ra), so sin(AD) = tan(phi) * tan(delta) = tan(phi) * tan(eps) * sin(ra)
+      final ad = asin((k * sin(ra)).clamp(-1.0, 1.0));
+      final nextRa = rRad + f * ad;
+      if ((nextRa - ra).abs() < 1e-10) {
         ra = nextRa;
         break;
       }
       ra = nextRa;
     }
 
-    final sinD = sin(epsRad) * sin(ra);
-    final cosD = sqrt(max(1e-10, 1.0 - sinD * sinD));
-    final y = sin(ra) * cos(epsRad) - (sinD / cosD) * sin(epsRad);
-    final x = cos(ra);
+    // Convert right ascension ra on the ecliptic to ecliptic longitude:
+    // tan(lambda) = tan(ra) / cos(eps)
+    final y = sin(ra);
+    final x = cos(ra) * cos(epsRad);
     return normalizeDegrees(atan2(y, x) * (180.0 / pi));
   }
 
