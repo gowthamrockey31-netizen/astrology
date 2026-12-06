@@ -36,6 +36,10 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
   bool _isLoading = true;
   DateTime _evaluationDate = DateTime.now();
 
+  // Selected steps for minute and second time adjustments
+  int _selectedMinuteStep = 1;
+  int _selectedSecondStep = 1;
+
   // Tab filter: 0=All, 1=Chart, 2=Planets, 3=Cusps, 4=Planet->Bhava, 5=Graha Rel, 6=Bhava Rel, 7=Dasha
   int _selectedSection = 0;
 
@@ -701,6 +705,10 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
                                     );
                                   },
                                 ),
+                                const SizedBox(height: 14),
+
+                                // Minute & Second Time Adjustment Controls
+                                _buildTimeAdjustmentCard(),
                                 const SizedBox(height: 14),
 
                                 // 2. Part 1 — Rasi + Bhava Cusp (Chart)
@@ -2151,6 +2159,178 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
           ),
         );
       }).toList(),
+    );
+  }
+
+  void _adjustBirthTime({int deltaMinutes = 0, int deltaSeconds = 0}) {
+    final newDt = _birthData.dateTime.add(
+      Duration(minutes: deltaMinutes, seconds: deltaSeconds),
+    );
+    final h = newDt.hour.toString().padLeft(2, '0');
+    final m = newDt.minute.toString().padLeft(2, '0');
+    final s = newDt.second.toString().padLeft(2, '0');
+    setState(() {
+      _birthData = _birthData.copyWith(
+        dateTime: newDt,
+        time: '$h : $m : $s',
+      );
+    });
+    _calculateChart();
+  }
+
+  Widget _buildTimeAdjustmentCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.45)),
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildAdjustmentRow(
+            label: 'நிமிட திருத்தம் (Minute Adjustment):',
+            onDecrement: () => _adjustBirthTime(deltaMinutes: -_selectedMinuteStep),
+            onIncrement: () => _adjustBirthTime(deltaMinutes: _selectedMinuteStep),
+            currentStepText: '${_selectedMinuteStep}m',
+            availableSteps: const [1, 2, 5, 10],
+            currentStep: _selectedMinuteStep,
+            onStepChanged: (s) => setState(() => _selectedMinuteStep = s),
+            stepUnit: 'm',
+          ),
+          const SizedBox(height: 8),
+          _buildAdjustmentRow(
+            label: 'வினாடி திருத்தம் (Second Adjustment):',
+            onDecrement: () => _adjustBirthTime(deltaSeconds: -_selectedSecondStep),
+            onIncrement: () => _adjustBirthTime(deltaSeconds: _selectedSecondStep),
+            currentStepText: '${_selectedSecondStep}s',
+            availableSteps: const [1, 2, 5, 10, 15, 30],
+            currentStep: _selectedSecondStep,
+            onStepChanged: (s) => setState(() => _selectedSecondStep = s),
+            stepUnit: 's',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdjustmentRow({
+    required String label,
+    required VoidCallback onDecrement,
+    required VoidCallback onIncrement,
+    required String currentStepText,
+    required List<int> availableSteps,
+    required int currentStep,
+    required ValueChanged<int> onStepChanged,
+    required String stepUnit,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundMid.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.outfit(fontSize: 12, color: Colors.white),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: onDecrement,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundDeep,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.5)),
+                      ),
+                      child: const Icon(Icons.remove, color: AppColors.primaryGold, size: 16),
+                    ),
+                  ),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 42),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(
+                      currentStepText,
+                      style: GoogleFonts.outfit(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.lightGold,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: onIncrement,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.backgroundDeep,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.5)),
+                      ),
+                      child: const Icon(Icons.add, color: AppColors.primaryGold, size: 16),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (availableSteps.length > 1) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 5,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'அளவு (Step): ',
+                  style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                ),
+                ...availableSteps.map((s) {
+                  final isSel = currentStep == s;
+                  return InkWell(
+                    onTap: () => onStepChanged(s),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isSel ? AppColors.primaryGold : AppColors.backgroundDeep,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: isSel ? AppColors.primaryGold : AppColors.borderGold.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        '$s$stepUnit',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                          color: isSel ? Colors.black : Colors.white70,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

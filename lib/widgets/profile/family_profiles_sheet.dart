@@ -493,6 +493,9 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
   String _nakshatra = 'Ashwini';
   String _lagna = 'Mesha';
 
+  List<GeocodingLocation> _placeSuggestions = [];
+  bool _showPlaceSuggestions = false;
+
   final List<String> _relationshipOptions = [
     'Self',
     'Father',
@@ -501,7 +504,7 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
     'Child',
     'Brother',
     'Sister',
-    'Other',
+    'Client',
   ];
 
   @override
@@ -519,7 +522,7 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
 
     _relationship = p?.relationship ?? 'Child';
     if (!_relationshipOptions.contains(_relationship)) {
-      _relationship = 'Other';
+      _relationship = 'Client';
     }
 
     _gender = p?.gender ?? 'Male';
@@ -617,7 +620,7 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
     }
   }
 
-  void _onPlaceChanged(String val) {
+  Future<void> _onPlaceChanged(String val) async {
     final loc = GeocodingService.resolvePlace(val);
     if (loc != null) {
       setState(() {
@@ -625,9 +628,32 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
         _stateController.text = loc.state;
         _latController.text = '${loc.latitude}';
         _lonController.text = '${loc.longitude}';
+        _tzController.text = '${loc.timezone}';
       });
       _recalculateAstrology();
     }
+    final results = val.trim().isEmpty
+        ? GeocodingService.searchOffline('Tamil Nadu')
+        : await GeocodingService.searchPlaces(val);
+    if (mounted) {
+      setState(() {
+        _placeSuggestions = results;
+        _showPlaceSuggestions = results.isNotEmpty;
+      });
+    }
+  }
+
+  void _selectPlaceSuggestion(GeocodingLocation loc) {
+    setState(() {
+      _placeController.text = loc.displayName;
+      _cityController.text = loc.cityName;
+      _stateController.text = loc.state;
+      _latController.text = '${loc.latitude}';
+      _lonController.text = '${loc.longitude}';
+      _tzController.text = '${loc.timezone}';
+      _showPlaceSuggestions = false;
+    });
+    _recalculateAstrology();
   }
 
   void _submit() {
@@ -844,10 +870,78 @@ class _ProfileEditDialogState extends State<_ProfileEditDialog> {
                       TextFormField(
                         controller: _placeController,
                         style: const TextStyle(color: Colors.white),
-                        decoration: _inputDecoration('எ.கா. Chennai / Madurai / Coimbatore'),
+                        decoration: _inputDecoration('எ.கா. Chennai / Madurai / Coimbatore').copyWith(
+                          prefixIcon: const Icon(Icons.location_on_outlined, color: AppColors.primaryGold, size: 18),
+                          suffixIcon: _placeController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded, color: AppColors.textSecondary, size: 18),
+                                  onPressed: () {
+                                    _placeController.clear();
+                                    setState(() {
+                                      _placeSuggestions = GeocodingService.searchOffline('Tamil Nadu');
+                                      _showPlaceSuggestions = true;
+                                    });
+                                  },
+                                )
+                              : IconButton(
+                                  icon: const Icon(Icons.arrow_drop_down_rounded, color: AppColors.primaryGold, size: 22),
+                                  onPressed: () {
+                                    setState(() {
+                                      _placeSuggestions = GeocodingService.searchOffline('Tamil Nadu');
+                                      _showPlaceSuggestions = !_showPlaceSuggestions;
+                                    });
+                                  },
+                                ),
+                        ),
+                        onTap: () async {
+                          final results = _placeController.text.trim().isEmpty
+                              ? GeocodingService.searchOffline('Tamil Nadu')
+                              : await GeocodingService.searchPlaces(_placeController.text);
+                          if (mounted) {
+                            setState(() {
+                              _placeSuggestions = results;
+                              _showPlaceSuggestions = results.isNotEmpty;
+                            });
+                          }
+                        },
                         onChanged: _onPlaceChanged,
                         validator: (val) => (val == null || val.trim().isEmpty) ? 'இடம் தேவை' : null,
                       ),
+                      if (_showPlaceSuggestions && _placeSuggestions.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          constraints: const BoxConstraints(maxHeight: 160),
+                          decoration: BoxDecoration(
+                            color: AppColors.backgroundMid,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.primaryGold.withOpacity(0.5)),
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: _placeSuggestions.length,
+                            separatorBuilder: (_, __) => Divider(
+                              height: 1,
+                              color: Colors.white.withOpacity(0.08),
+                            ),
+                            itemBuilder: (context, index) {
+                              final loc = _placeSuggestions[index];
+                              return ListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
+                                leading: const Icon(Icons.place_rounded, color: AppColors.primaryGold, size: 16),
+                                title: Text(
+                                  loc.displayName,
+                                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                                ),
+                                subtitle: Text(
+                                  '${loc.state} • ${loc.latitude.toStringAsFixed(2)}, ${loc.longitude.toStringAsFixed(2)}',
+                                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                                ),
+                                onTap: () => _selectPlaceSuggestion(loc),
+                              );
+                            },
+                          ),
+                        ),
                       const SizedBox(height: 12),
 
                       // Live Astrology Info Preview

@@ -466,7 +466,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'குடும்ப ஜாதகங்கள் (Family Profiles)',
+                        'Jathaga Kidangu (ஜாதகக் கிடங்கு)',
                         style: GoogleFonts.cinzel(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -622,7 +622,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         {'title': 'Admin Control Panel', 'sub': 'CMS & Approvals', 'icon': Icons.admin_panel_settings_rounded, 'route': '/admin_dashboard', 'color': AppColors.blueAccent},
         {'title': 'உலகியல் ஜோதிடம்', 'sub': 'Mundane Astrology', 'icon': Icons.public_rounded, 'route': '/mundane_astrology', 'color': Colors.indigo.shade900},
       ],
-      {'title': 'குடும்ப ஜாதகங்கள்', 'sub': 'Max 5 Offline Family Profiles', 'icon': Icons.people_alt_rounded, 'route': '/family_profiles', 'color': Colors.teal.shade800},
+      {'title': 'Jathaga Kidangu (ஜாதகக் கிடங்கு)', 'sub': 'Max 5 Offline Family Profiles', 'icon': Icons.people_alt_rounded, 'route': '/family_profiles', 'color': Colors.teal.shade800},
       {'title': 'ஜாமக்கோள் பிரசன்னம்', 'sub': 'Jamakkol Prasannam Module', 'icon': Icons.explore_rounded, 'route': '/jamakkol_prasannam', 'color': Colors.amber.shade900},
       {'title': 'KP Method', 'sub': 'நட்சத்திர உப தொடர்புகள் & பாவ கணிதம்', 'icon': Icons.hub_outlined, 'route': '/kp_method_4', 'color': Colors.deepOrange.shade900},
       {'title': 'ஜாதக / பஞ்சாங்க குறிப்புகள்', 'sub': 'பஞ்சாங்கம், தினசுத்தி, அஷ்டவர்க்கம்', 'icon': Icons.description_rounded, 'route': '/jaathaga_kurippugal', 'color': Colors.indigo.shade800},
@@ -1120,7 +1120,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Profile Menu Items
           _buildProfileMenuItem(
             Icons.people_alt_rounded,
-            "குடும்ப ஜாதகங்கள் (Family Profiles)",
+            "Jathaga Kidangu (ஜாதகக் கிடங்கு)",
             subtitle: "Offline Saved Profiles, Switching & Local Storage",
             onTap: () => Navigator.of(context).pushNamed('/family_profiles'),
           ),
