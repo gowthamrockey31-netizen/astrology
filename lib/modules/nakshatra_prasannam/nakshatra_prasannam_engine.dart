@@ -109,8 +109,11 @@ class NakshatraPrasannaEngine {
     // 6. DRM–HRM Relationship
     final drmHrmRelation = NakshatraPrasannaCalculator.evaluateDrmHrm(drm.lord, hrm.hrmPlanet);
 
-    // 7. Guna calculation
-    final guna = NakshatraPrasannaCalculator.gunaOfPlanetAtStar(hrm.hrmPlanet, drm.nakshatraIndex);
+    // 7. Guna calculation (evaluated for HRM Nakshatra per Book p. 23)
+    final guna = NakshatraPrasannaCalculator.gunaOfPlanetAtStar(
+      hrm.hrmPlanet,
+      hrm.nakshatraIndex ?? drm.nakshatraIndex,
+    );
 
     // 8. Uttama Drekkana calculation
     final uttama = NakshatraPrasannaCalculator.calculateUttama(

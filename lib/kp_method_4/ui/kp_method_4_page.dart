@@ -8,6 +8,7 @@ import '../../services/geocoding_service.dart';
 import '../../widgets/cosmic_background.dart';
 import '../engine/kp4_engine.dart';
 import '../kp/kp_ruling_planets_helper.dart';
+import '../kp/kp_ruling_planets_model.dart';
 import '../models/kp4_models.dart';
 import 'kp4_chart_widget.dart';
 import '../../widgets/profile/family_profiles_sheet.dart';
@@ -39,6 +40,11 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
   // Selected steps for minute and second time adjustments
   int _selectedMinuteStep = 1;
   int _selectedSecondStep = 1;
+
+  // Ruling Planets inline table + Freeze/Release state
+  KPRulingPlanetsResult? _rulingPlanetsResult;
+  KPRulingPlanetsResult? _frozenRulingPlanetsResult;
+  bool _isRulingPlanetsFrozen = false;
 
   // Tab filter: 0=All, 1=Chart, 2=Planets, 3=Cusps, 4=Planet->Bhava, 5=Graha Rel, 6=Bhava Rel, 7=Dasha
   int _selectedSection = 0;
@@ -91,8 +97,12 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
         _birthData,
         evaluationTime: _evaluationDate,
       );
+      final liveRp = _isRulingPlanetsFrozen ? null : _calculateLiveRulingPlanets(res);
       setState(() {
         _kpResult = res;
+        if (!_isRulingPlanetsFrozen && liveRp != null) {
+          _rulingPlanetsResult = liveRp;
+        }
         _isLoading = false;
       });
     } catch (e) {
@@ -705,6 +715,10 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
                                     );
                                   },
                                 ),
+                                const SizedBox(height: 14),
+
+                                // Ruling Planets Table with Freeze / Release
+                                _buildRulingPlanetsTableCard(),
                                 const SizedBox(height: 14),
 
                                 // Minute & Second Time Adjustment Controls
@@ -2330,6 +2344,318 @@ class _KPMethod4PageState extends State<KPMethod4Page> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  KPRulingPlanetsResult _calculateLiveRulingPlanets(KpResult birthResult, {DateTime? consultationTime}) {
+    final now = consultationTime ?? DateTime.now();
+    final transitInput = Kp4BirthData(
+      dateTime: now,
+      time: DateFormat('hh:mm a').format(now),
+      place: _birthData.place,
+      latitude: _birthData.latitude,
+      longitude: _birthData.longitude,
+      timezone: _birthData.timezone,
+    );
+    final transitRes = Kp4Engine.calculate(transitInput);
+
+    return KPRulingPlanetsCalculator().calculate(
+      queryTime: now,
+      place: _birthData.place,
+      transitLagnaLongitude: transitRes.ascendantDegree,
+      transitMoonLongitude: transitRes.getPlanet('Moon').longitude,
+      birthLagnaLongitude: birthResult.ascendantDegree,
+      birthMoonLongitude: birthResult.getPlanet('Moon').longitude,
+    );
+  }
+
+  void _freezeRulingPlanets() {
+    if (_kpResult == null) return;
+    final current = _rulingPlanetsResult ?? _calculateLiveRulingPlanets(_kpResult!);
+    setState(() {
+      _frozenRulingPlanetsResult = current;
+      _rulingPlanetsResult = current;
+      _isRulingPlanetsFrozen = true;
+    });
+  }
+
+  void _releaseRulingPlanets() {
+    if (_kpResult == null) return;
+    final live = _calculateLiveRulingPlanets(_kpResult!);
+    setState(() {
+      _isRulingPlanetsFrozen = false;
+      _frozenRulingPlanetsResult = null;
+      _rulingPlanetsResult = live;
+    });
+  }
+
+  String _getDayLordTa(DateTime dt) {
+    switch (dt.weekday) {
+      case DateTime.sunday:
+        return 'சூரியன்';
+      case DateTime.monday:
+        return 'சந்திரன்';
+      case DateTime.tuesday:
+        return 'செவ்வாய்';
+      case DateTime.wednesday:
+        return 'புதன்';
+      case DateTime.thursday:
+        return 'குரு';
+      case DateTime.friday:
+        return 'சுக்கிரன்';
+      case DateTime.saturday:
+        return 'சனி';
+      default:
+        return 'சூரியன்';
+    }
+  }
+
+  String _shortPlanetTa(String planetTa) {
+    const shortMap = {
+      'சூரியன்': 'சூரி',
+      'சந்திரன்': 'சந்',
+      'செவ்வாய்': 'செவ்',
+      'புதன்': 'புத',
+      'குரு': 'குரு',
+      'சுக்கிரன்': 'சுக்',
+      'சனி': 'சனி',
+      'ராகு': 'ராகு',
+      'கேது': 'கேது',
+    };
+    return shortMap[planetTa] ?? planetTa;
+  }
+
+  Widget _buildRulingPlanetsTableCard() {
+    final displayResult = _isRulingPlanetsFrozen
+        ? (_frozenRulingPlanetsResult ?? _rulingPlanetsResult)
+        : _rulingPlanetsResult;
+
+    if (displayResult == null) {
+      return const SizedBox.shrink();
+    }
+
+    final formattedDate = DateFormat('dd-MM-yyyy').format(displayResult.queryTime);
+    final formattedTime = DateFormat('hh:mm:ss a').format(displayResult.queryTime);
+    final dayLordTa = _getDayLordTa(displayResult.queryTime);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.cardSurface.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _isRulingPlanetsFrozen
+              ? Colors.cyanAccent.withValues(alpha: 0.7)
+              : AppColors.borderGold.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Title + Consultation Date & Time
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'ஆளும் கிரகங்கள்',
+                    style: GoogleFonts.notoSansTamil(
+                      color: AppColors.primaryGold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (_isRulingPlanetsFrozen) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.cyanAccent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.6)),
+                      ),
+                      child: const Text(
+                        'FROZEN',
+                        style: TextStyle(
+                          color: Colors.cyanAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              Text(
+                '$formattedDate  $formattedTime',
+                style: GoogleFonts.poppins(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Freeze / Release Controls
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isRulingPlanetsFrozen ? null : _freezeRulingPlanets,
+                  icon: const Icon(Icons.ac_unit, size: 16),
+                  label: const Text('Freeze'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1F3A52),
+                    foregroundColor: Colors.cyanAccent,
+                    disabledBackgroundColor: Colors.cyanAccent.withValues(alpha: 0.15),
+                    disabledForegroundColor: Colors.cyanAccent.withValues(alpha: 0.6),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: Colors.cyanAccent.withValues(alpha: 0.5)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _isRulingPlanetsFrozen ? _releaseRulingPlanets : null,
+                  icon: const Icon(Icons.play_arrow, size: 16),
+                  label: const Text('Release'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF392B5C),
+                    foregroundColor: AppColors.primaryGold,
+                    disabledBackgroundColor: AppColors.backgroundDeep.withValues(alpha: 0.5),
+                    disabledForegroundColor: Colors.white38,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: _isRulingPlanetsFrozen
+                            ? AppColors.primaryGold.withValues(alpha: 0.7)
+                            : Colors.white24,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Consultation Place + Day Lord Subheader
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.45)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'இடம்: ${displayResult.place}',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'நாள் அதிபதி: $dayLordTa',
+                  style: GoogleFonts.notoSansTamil(
+                    color: AppColors.primaryGold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 6-Column Table: Planetary Position, Rasi Lord, Star Lord, Sub Lord, Sub-Sub Lord, Sub-Sub-Sub Lord
+          Table(
+            border: TableBorder.all(
+              color: AppColors.borderGold.withValues(alpha: 0.4),
+              width: 1,
+            ),
+            columnWidths: const {
+              0: FlexColumnWidth(1.5),
+              1: FlexColumnWidth(1.0),
+              2: FlexColumnWidth(1.0),
+              3: FlexColumnWidth(1.0),
+              4: FlexColumnWidth(1.0),
+              5: FlexColumnWidth(1.0),
+            },
+            children: [
+              TableRow(
+                decoration: BoxDecoration(
+                  color: AppColors.backgroundDeep.withValues(alpha: 0.85),
+                ),
+                children: [
+                  _rpTableCell('கிரகம்', isHeader: true),
+                  _rpTableCell('ரா.அ', isHeader: true),
+                  _rpTableCell('ந.அ', isHeader: true),
+                  _rpTableCell('உ.அ', isHeader: true),
+                  _rpTableCell('உ.உ', isHeader: true),
+                  _rpTableCell('உ.உ.உ', isHeader: true),
+                ],
+              ),
+              _buildRpPositionRow('லக்னம்', displayResult.transitLagna),
+              _buildRpPositionRow('சந்திரன்', displayResult.transitMoon),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  TableRow _buildRpPositionRow(String label, KPLordInfo info) {
+    return TableRow(
+      children: [
+        _rpTableCell(label, isLabel: true),
+        _rpTableCell(_shortPlanetTa(info.rasiLord)),
+        _rpTableCell(_shortPlanetTa(info.starLord)),
+        _rpTableCell(_shortPlanetTa(info.subLord)),
+        _rpTableCell(_shortPlanetTa(info.subSubLord), highlight: true),
+        _rpTableCell(_shortPlanetTa(info.subSubSubLord), highlight: true),
+      ],
+    );
+  }
+
+  Widget _rpTableCell(
+    String text, {
+    bool isHeader = false,
+    bool isLabel = false,
+    bool highlight = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      child: Text(
+        text,
+        textAlign: isLabel || isHeader ? TextAlign.left : TextAlign.center,
+        style: GoogleFonts.notoSansTamil(
+          fontSize: isHeader ? 11 : 12,
+          fontWeight: isHeader || isLabel || highlight ? FontWeight.bold : FontWeight.w500,
+          color: isHeader
+              ? AppColors.primaryGold
+              : highlight
+                  ? Colors.lightBlueAccent
+                  : Colors.white,
+        ),
       ),
     );
   }

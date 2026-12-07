@@ -64,13 +64,13 @@ class NakshatraPrasannaCalculator {
   }
 
   /// 4. Calculate remaining star time (மீதமுள்ள நேரம்)
-  /// Vimshottari 120 years scaled to 24 hours (1440 minutes):
-  /// 1 Vimshottari year = 12.0 minutes.
-  /// Remaining time = (remainingDegrees / 13°20') * (lordDashaYears * 12.0 min)
+  /// Dr. Raja's Nakshatra Prasannam: 1 Vimshottari year = 4.0 minutes
+  /// (Total 120 years * 4 = 480 min per 9 stars; 3 cycles = 1440 min = 24 hours for 27 stars).
+  /// Remaining time = (remainingDegrees / 13°20') * (lordDashaYears * 4.0 min)
   static double remainingStarTime(double remainingDegrees, Planet lord) {
     const starSpan = 40.0 / 3.0;
     final dashaYears = kPlanetDashaYears[lord] ?? 7;
-    final totalStarMinutes = dashaYears * 12.0;
+    final totalStarMinutes = dashaYears * 4.0;
     final fraction = (remainingDegrees / starSpan).clamp(0.0, 1.0);
     return fraction * totalStarMinutes;
   }
@@ -89,7 +89,9 @@ class NakshatraPrasannaCalculator {
   }) {
     final timeline = <DashaSegment>[];
 
-    // Segment 0: DRM Lord's remaining period
+    // Segment 0: DRM Nakshatra's remaining period
+    int currentNakIdx = drm.nakshatraIndex;
+    final firstNak = kNakshatras[currentNakIdx];
     final firstDuration = remainingStarTime(drm.remainingDegrees, drm.lord);
     var segStart = sunrise;
     var segEnd = segStart.add(Duration(microseconds: (firstDuration * 60000000.0).round()));
@@ -100,20 +102,21 @@ class NakshatraPrasannaCalculator {
       endTime: segEnd,
       durationMinutes: firstDuration,
       isCurrentSegment: false,
+      nakshatraIndex: firstNak.index,
+      nakshatraNameTamil: firstNak.tamilName,
+      nakshatraNameEnglish: firstNak.englishName,
     ));
 
-    // Subsequent segments follow Vimshottari sequence from the next lord
-    int currentLordIdx = kVimshottariOrder.indexOf(drm.lord);
-
-    // Build timeline for at least 24 hours or past question time
+    // Build timeline nakshatra-by-nakshatra for at least 24 hours or past question time
     final targetLimit = questionTime.isAfter(segEnd)
         ? questionTime.add(const Duration(hours: 6))
         : sunrise.add(const Duration(hours: 24));
 
-    while (segEnd.isBefore(targetLimit) && timeline.length < 50) {
-      currentLordIdx = (currentLordIdx + 1) % kVimshottariOrder.length;
-      final nextPlanet = kVimshottariOrder[currentLordIdx];
-      final duration = (kPlanetDashaYears[nextPlanet] ?? 7) * 12.0;
+    while (segEnd.isBefore(targetLimit) && timeline.length < 81) {
+      currentNakIdx = (currentNakIdx + 1) % kNakshatras.length;
+      final nextNak = kNakshatras[currentNakIdx];
+      final nextPlanet = nextNak.lord;
+      final duration = (kPlanetDashaYears[nextPlanet] ?? 7) * 4.0;
 
       segStart = segEnd;
       segEnd = segStart.add(Duration(microseconds: (duration * 60000000.0).round()));
@@ -124,6 +127,9 @@ class NakshatraPrasannaCalculator {
         endTime: segEnd,
         durationMinutes: duration,
         isCurrentSegment: false,
+        nakshatraIndex: nextNak.index,
+        nakshatraNameTamil: nextNak.tamilName,
+        nakshatraNameEnglish: nextNak.englishName,
       ));
     }
 
@@ -154,6 +160,9 @@ class NakshatraPrasannaCalculator {
         endTime: s.endTime,
         durationMinutes: s.durationMinutes,
         isCurrentSegment: i == activeIdx,
+        nakshatraIndex: s.nakshatraIndex,
+        nakshatraNameTamil: s.nakshatraNameTamil,
+        nakshatraNameEnglish: s.nakshatraNameEnglish,
       ));
     }
 
@@ -171,6 +180,9 @@ class NakshatraPrasannaCalculator {
       elapsedMinutes: elapsedInSeg,
       remainingMinutes: remainingInSeg,
       timeline: updatedTimeline,
+      nakshatraIndex: activeSegment.nakshatraIndex,
+      nakshatraNameTamil: activeSegment.nakshatraNameTamil,
+      nakshatraNameEnglish: activeSegment.nakshatraNameEnglish,
     );
   }
 
@@ -204,10 +216,11 @@ class NakshatraPrasannaCalculator {
     );
   }
 
-  /// 8. Calculate Jeeva & Sareera
-  /// Source Planet: HRM Planet
-  /// Jeeva: Star lord of the constellation occupied by Source Planet
-  /// Sareera: Star lord of the constellation occupied by Jeeva planet
+  /// 8. Calculate Jeeva & Sareera (Meena Nadi Rules 1–4, Book p. 22)
+  /// Rule 1: Jeeva = star lord of sourcePlanet; Sareera = star lord of Jeeva.
+  /// Rule 2: If Jeeva is in its own nakshatra, its Rasi lord becomes Sareera.
+  /// Rule 3 & 4: If Jeeva (or Sareera) is conjunct other planets in the same Rasi,
+  /// the strongest planet in the conjunction (Own Sign > Exalted > Own Nakshatra) takes the role.
   static JeevaSareeraResult? calculateJeevaSareera({
     required Planet sourcePlanet,
     required Map<Planet, double> planetLongitudes,
@@ -215,14 +228,24 @@ class NakshatraPrasannaCalculator {
     final sourceLon = planetLongitudes[sourcePlanet];
     if (sourceLon == null) return null;
 
-    // Jeeva planet is the star lord of source planet
+    // Rule 1: Initial Jeeva planet is the star lord of source planet
     final jeevaPos = getNakshatraPosition(sourceLon);
-    final jeevaPlanet = jeevaPos.lord;
+    final jeevaPlanet = _strongestConjunctPlanet(
+      basePlanet: jeevaPos.lord,
+      planetLongitudes: planetLongitudes,
+    );
 
-    // Sareera planet is the star lord of jeeva planet
+    // Rule 1 & 2: Sareera planet is the star lord of Jeeva (or Rasi lord if Jeeva is in own star)
     final jeevaLon = planetLongitudes[jeevaPlanet] ?? sourceLon;
     final sareeraPos = getNakshatraPosition(jeevaLon);
-    final sareeraPlanet = sareeraPos.lord;
+    final baseSareera = (sareeraPos.lord == jeevaPlanet)
+        ? kRasis[(normalizeLongitude(jeevaLon) / 30.0).floor().clamp(0, 11)].lord
+        : sareeraPos.lord;
+
+    final sareeraPlanet = _strongestConjunctPlanet(
+      basePlanet: baseSareera,
+      planetLongitudes: planetLongitudes,
+    );
 
     final rel = evaluatePlanetaryRelation(jeevaPlanet, sareeraPlanet);
 
@@ -255,6 +278,55 @@ class NakshatraPrasannaCalculator {
       relationTamil: tamLabel,
       relationDescription: desc,
     );
+  }
+
+  /// Meena Nadi Rule 3 & 4 (Book p. 22):
+  /// When multiple planets occupy the same Rasi as [basePlanet], select the strongest
+  /// by: Own Sign (ஆட்சி) > Exalted (உச்சம்) > Own Nakshatra (சொந்த நட்சத்திரம்).
+  static Planet _strongestConjunctPlanet({
+    required Planet basePlanet,
+    required Map<Planet, double> planetLongitudes,
+  }) {
+    final baseLon = planetLongitudes[basePlanet];
+    if (baseLon == null) return basePlanet;
+    final rasiIdx = (normalizeLongitude(baseLon) / 30.0).floor().clamp(0, 11);
+
+    Planet best = basePlanet;
+    int bestRank = _planetStrengthRank(basePlanet, baseLon, rasiIdx);
+
+    for (final entry in planetLongitudes.entries) {
+      final p = entry.key;
+      final pLon = entry.value;
+      final pRasi = (normalizeLongitude(pLon) / 30.0).floor().clamp(0, 11);
+      if (pRasi != rasiIdx) continue;
+      final rank = _planetStrengthRank(p, pLon, rasiIdx);
+      if (rank > bestRank) {
+        bestRank = rank;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  static int _planetStrengthRank(Planet p, double lon, int rasiIdx) {
+    // 1. Own Sign (ஆட்சி)
+    if (kRasis[rasiIdx].lord == p) return 3;
+    // 2. Exalted Sign (உச்சம்)
+    const exaltedSign = <Planet, int>{
+      Planet.sun: 0,      // Mesham
+      Planet.moon: 1,     // Rishabam
+      Planet.mars: 9,     // Makaram
+      Planet.mercury: 5,  // Kanni
+      Planet.jupiter: 3,  // Katakam
+      Planet.venus: 11,   // Meenam
+      Planet.saturn: 6,   // Thulam
+      Planet.rahu: 1,     // Rishabam
+      Planet.ketu: 7,     // Viruchigam
+    };
+    if (exaltedSign[p] == rasiIdx) return 2;
+    // 3. Own Nakshatra (சொந்த நட்சத்திரம்)
+    if (getNakshatraPosition(lon).lord == p) return 1;
+    return 0;
   }
 
   /// 9. Evaluate general planetary relationship (Same, Friend, Neutral, Enemy)

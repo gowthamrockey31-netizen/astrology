@@ -284,157 +284,23 @@ class JamakkolChartWidget extends StatelessWidget {
         color: const Color(0xFF0B1120).withValues(alpha: 0.94),
         border: Border.all(color: const Color(0xFFFFD700).withValues(alpha: 0.5), width: 1.0),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.center,
-          child: SizedBox(
-            width: 320,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Title
-                Text(
-                  isTamil ? 'ஜாமக்கோள் பிரசன்னம்' : 'JAMAKKOL PRASANNAM',
-                  style: const TextStyle(
-                    color: Color(0xFFFFD700),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
-                    letterSpacing: 0.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 3),
-
-                // Location & Date & Tamil Month
-                Text(
-                  '${state.location.name} • ${state.tamilMonth.isNotEmpty ? "${state.tamilMonth} • " : ""}${_formatShortTime(state.queryDateTime)}',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 4),
-
-                // Active Jamam Banner
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF9333EA), Color(0xFF4F46E5)],
-                    ),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    isTamil
-                        ? '${state.currentJamam.displayNameTa} [${state.currentJamam.rulingPlanetTa}]'
-                        : '${state.currentJamam.displayNameEn} [${state.currentJamam.rulingPlanetEn}]',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 8.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: 5),
-
-                // Quick summary of 3 Pillars
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildMiniStatus(
-                      label: isTamil ? 'உதயம்' : 'Udayam',
-                      sign: isTamil ? state.udayam.rasiNameTa : state.udayam.rasiNameEn,
-                      deg: '★ ${state.udayam.nakshatraTa}-${state.udayam.pada}',
-                      color: const Color(0xFF60A5FA),
-                    ),
-                    _buildMiniStatus(
-                      label: isTamil ? 'ஆருடம்' : 'Arudam',
-                      sign: isTamil ? state.arudam.rasiNameTa : state.arudam.rasiNameEn,
-                      deg: '★ ${state.arudam.nakshatraTa}-${state.arudam.pada}',
-                      color: const Color(0xFF34D399),
-                    ),
-                    _buildMiniStatus(
-                      label: isTamil ? 'கவிப்பு' : 'Kavippu',
-                      sign: isTamil ? state.kavippu.rasiNameTa : state.kavippu.rasiNameEn,
-                      deg: '★ ${state.kavippu.nakshatraTa}-${state.kavippu.pada}',
-                      color: const Color(0xFFF87171),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 3),
-                // Quick summary of Jamakkol Points: Ra.Ka, Emakandam, Mridyu
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildMiniStatus(
-                      label: isTamil ? 'ரா.கா' : 'Ra.Ka',
-                      sign: isTamil
-                          ? AstrologyCalculator.rasiNamesTa[state.rahuKalamRasi]
-                          : AstrologyCalculator.rasiNamesEn[state.rahuKalamRasi],
-                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.rahuKaalam, orElse: () => state.udayam).formattedDms,
-                      color: const Color(0xFFC084FC),
-                    ),
-                    _buildMiniStatus(
-                      label: isTamil ? 'எம' : 'Emakandam',
-                      sign: isTamil
-                          ? AstrologyCalculator.rasiNamesTa[state.emakandamRasi]
-                          : AstrologyCalculator.rasiNamesEn[state.emakandamRasi],
-                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.yamakandam, orElse: () => state.udayam).formattedDms,
-                      color: const Color(0xFFFB923C),
-                    ),
-                    _buildMiniStatus(
-                      label: isTamil ? 'மிரு' : 'Mridyu',
-                      sign: isTamil
-                          ? AstrologyCalculator.rasiNamesTa[state.mridyuRasi]
-                          : AstrologyCalculator.rasiNamesEn[state.mridyuRasi],
-                      deg: state.upagrahas.firstWhere((u) => u.type == SpecialPointType.mrityu, orElse: () => state.udayam).formattedDms,
-                      color: const Color(0xFFFB7185),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 3),
-                // Sunrise & Sunset info
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    isTamil
-                        ? 'சூரிய உதயம்: ${_formatShortTime(state.sunrise)} | அஸ்தமனம்: ${_formatShortTime(state.sunset)}'
-                        : 'Sunrise: ${_formatShortTime(state.sunrise)} | Sunset: ${_formatShortTime(state.sunset)}',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 8,
-                    ),
-                  ),
-                ),
-              ],
+          child: Text(
+            isTamil ? 'ஜாமக்கோள் பிரசன்னம்' : 'JAMAKKOL PRASANNAM',
+            style: TextStyle(
+              color: const Color(0xFFFFD700),
+              fontWeight: FontWeight.bold,
+              fontSize: (centerSize * 0.13).clamp(16.0, 28.0),
+              letterSpacing: 0.6,
             ),
+            textAlign: TextAlign.center,
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildMiniStatus({
-    required String label,
-    required String sign,
-    required String deg,
-    required Color color,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: TextStyle(color: color, fontSize: 8.5, fontWeight: FontWeight.bold)),
-        Text(sign, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w600)),
-        Text(deg, style: const TextStyle(color: Colors.white54, fontSize: 7)),
-      ],
     );
   }
 
@@ -716,12 +582,5 @@ class JamakkolChartWidget extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _formatShortTime(DateTime dt) {
-    final hr = dt.hour == 0 ? 12 : (dt.hour > 12 ? dt.hour - 12 : dt.hour);
-    final min = dt.minute.toString().padLeft(2, '0');
-    final amPm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$hr:$min $amPm';
   }
 }

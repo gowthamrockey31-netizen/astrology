@@ -203,5 +203,107 @@ void main() {
       expect(result.hrm.hrmPlanet, equals(Planet.ketu));
       // Handled gracefully without crash
     });
+
+    // 11. PDF Worked Example 1 (18.04.2021, Tiruppur, Book p. 26-28)
+    test('11. PDF Example 1 (18.04.2021): DRM Thiruvadirai -> HRM Anusham, NPL Makaram, Jeeva Moon, Sareera Rahu', () {
+      final sunrise = DateTime(2021, 4, 18, 6, 8, 0);
+      final question = DateTime(2021, 4, 18, 16, 20, 0); // 4:20 PM
+      // Remaining 60 min out of 72 min in Thiruvadirai (index 5, 66.6667°..80.0°) => 60/72 * 13.3333° = 11.1111° remaining
+      final moonSunriseLon = 80.0 - (60.0 / 72.0) * (40.0 / 3.0);
+
+      final input = PrasannaInput(
+        questionDateTime: question,
+        sunriseDateTime: sunrise,
+        place: 'Tiruppur',
+        latitude: 11.1085,
+        longitude: 77.3411,
+        moonSunriseLongitude: moonSunriseLon,
+        planetLongitudes: {
+          Planet.sun: 4.0,       // Ashwini 2
+          Planet.moon: 70.0,     // Thiruvadirai (per Book p. 28 prose -> Rahu Sareera)
+          Planet.mars: 58.0,     // Mrigashira 2 in Rishabam
+          Planet.mercury: 1.55,  // Ashwini 1
+          Planet.jupiter: 302.15,// Avittam 3
+          Planet.venus: 9.55,    // Ashwini 3
+          Planet.saturn: 288.25, // Thiruvonam 3 in Makaram
+          Planet.rahu: 49.02,    // Rohini 3 in Rishabam
+          Planet.ketu: 229.02,   // Kettai 1
+        },
+        ascendantLongitude: 140.0,
+      );
+
+      final result = NakshatraPrasannaEngine.calculate(input);
+      expect(result.drm.nakshatraNameTamil, equals('திருவாதிரை'));
+      expect(result.hrm.nakshatraNameTamil, equals('அனுஷம்'));
+      expect(result.hrm.hrmPlanet, equals(Planet.saturn));
+      expect(result.npl!.rasiTamil, equals('மகரம்'));
+      expect(result.jeevaSareera!.jeevaPlanet, equals(Planet.moon));
+      expect(result.jeevaSareera!.sareeraPlanet, equals(Planet.rahu));
+    });
+
+    // 12. PDF Worked Example 2 (07.05.2021, Dharmapuri, Book p. 30-32)
+    test('12. PDF Example 2 (07.05.2021): DRM Poorattathi -> HRM Chitra, NPL Mithunam, Jeeva Venus (Rule 3/4), Sareera Sun', () {
+      final sunrise = DateTime(2021, 5, 7, 6, 1, 0);
+      final question = DateTime(2021, 5, 7, 19, 45, 0); // 7:45 PM
+      // Remaining 12 min (06:01 -> 06:13) out of 64 min in Poorattathi (index 24, 320.0°..333.3333°)
+      final moonSunriseLon = (320.0 + (40.0 / 3.0)) - (12.0 / 64.0) * (40.0 / 3.0);
+
+      final input = PrasannaInput(
+        questionDateTime: question,
+        sunriseDateTime: sunrise,
+        place: 'Dharmapuri',
+        latitude: 12.1211,
+        longitude: 78.1582,
+        moonSunriseLongitude: moonSunriseLon,
+        planetLongitudes: {
+          Planet.sun: 27.51,     // Bharani 4 / Aries (0..30)
+          Planet.moon: 330.03,   // Poorattathi 4
+          Planet.mars: 74.07,    // Thiruvadirai 3 in Mithunam
+          Planet.mercury: 40.85, // Rohini 1 in Rishabam
+          Planet.jupiter: 305.02,// Avittam 4
+          Planet.venus: 33.30,   // Krittika 2 in Rishabam (Own Sign!)
+          Planet.saturn: 289.13, // Thiruvonam 3
+          Planet.rahu: 48.03,    // Rohini 3 in Rishabam
+          Planet.ketu: 228.03,   // Kettai 1
+        },
+        ascendantLongitude: 200.0,
+      );
+
+      final result = NakshatraPrasannaEngine.calculate(input);
+      expect(result.drm.nakshatraNameTamil, equals('பூரட்டாதி'));
+      expect(result.hrm.nakshatraNameTamil, equals('சித்திரை'));
+      expect(result.hrm.hrmPlanet, equals(Planet.mars));
+      expect(result.npl!.rasiTamil, equals('மிதுனம்'));
+      // Rahu is conjunct Venus (Own sign Taurus -> stronger!), so Venus takes Jeeva; Venus in Krittika -> Sun is Sareera
+      expect(result.jeevaSareera!.jeevaPlanet, equals(Planet.venus));
+      expect(result.jeevaSareera!.sareeraPlanet, equals(Planet.sun));
+    });
+
+    // 13. PDF Worked Example 3 (26.05.2021, Thiruchendur, Book p. 35) & Meena Nadi Rule 2
+    test('13. PDF Example 3 (26.05.2021) + Meena Nadi Rule 2 (own nakshatra -> Rasi lord Sareera)', () {
+      final sunrise = DateTime(2021, 5, 26, 5, 56, 0);
+      final question = DateTime(2021, 5, 26, 15, 57, 0); // 3:57 PM
+      // Remaining 68 min (05:56 -> 07:04) out of 76 min in Anusham (index 16, 213.3333°..226.6667°)
+      final moonSunriseLon = (16 * (40.0 / 3.0) + (40.0 / 3.0)) - (68.0 / 76.0) * (40.0 / 3.0);
+
+      final hrm = NakshatraPrasannaCalculator.calculateHRM(
+        sunrise: sunrise,
+        questionTime: question,
+        drm: NakshatraPrasannaCalculator.getNakshatraPosition(moonSunriseLon),
+      );
+      expect(hrm.nakshatraNameTamil, equals('ரேவதி'));
+      expect(hrm.hrmPlanet, equals(Planet.mercury));
+
+      // Rule 2: If Jeeva is in its own nakshatra (e.g. Sun in Krittika 2 in Taurus), Rasi lord (Venus) becomes Sareera
+      final jsRule2 = NakshatraPrasannaCalculator.calculateJeevaSareera(
+        sourcePlanet: Planet.mars,
+        planetLongitudes: {
+          Planet.mars: 28.0,   // Krittika 1 in Mesham -> Jeeva = Sun
+          Planet.sun: 33.50,   // Krittika 2 in Taurus (own star of Sun!) -> Rasi lord of Taurus = Venus
+        },
+      );
+      expect(jsRule2!.jeevaPlanet, equals(Planet.sun));
+      expect(jsRule2.sareeraPlanet, equals(Planet.venus));
+    });
   });
 }

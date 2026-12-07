@@ -122,6 +122,9 @@ class DashaSegment {
   final DateTime endTime;
   final double durationMinutes;
   final bool isCurrentSegment;
+  final int? nakshatraIndex;
+  final String? nakshatraNameTamil;
+  final String? nakshatraNameEnglish;
 
   const DashaSegment({
     required this.planet,
@@ -129,6 +132,9 @@ class DashaSegment {
     required this.endTime,
     required this.durationMinutes,
     this.isCurrentSegment = false,
+    this.nakshatraIndex,
+    this.nakshatraNameTamil,
+    this.nakshatraNameEnglish,
   });
 
   String get planetTamil => kPlanetTamilNames[planet] ?? '';
@@ -144,6 +150,9 @@ class HrmResult {
   final double elapsedMinutes;
   final double remainingMinutes;
   final List<DashaSegment> timeline;
+  final int? nakshatraIndex;
+  final String? nakshatraNameTamil;
+  final String? nakshatraNameEnglish;
 
   const HrmResult({
     required this.hrmPlanet,
@@ -153,6 +162,9 @@ class HrmResult {
     required this.elapsedMinutes,
     required this.remainingMinutes,
     required this.timeline,
+    this.nakshatraIndex,
+    this.nakshatraNameTamil,
+    this.nakshatraNameEnglish,
   });
 
   String get planetTamil => kPlanetTamilNames[hrmPlanet] ?? '';

@@ -707,7 +707,12 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
           // Two-column grid of key highlights
           _buildResultRow('கேள்வி Lock நேரம்', DateFormat('dd/MM/yyyy hh:mm a').format(res.lockTime)),
           _buildResultRow('DRM (உதய சந்திரன்)', '${res.drm.nakshatraNameTamil} (${res.drm.lordTamil}) பாதம் ${res.drm.pada}'),
-          _buildResultRow('HRM (பிரசன்ன சந்திரன்)', '${res.hrm.planetTamil} (${res.hrm.planetEnglish})'),
+          _buildResultRow(
+            'HRM (பிரசன்ன சந்திரன்)',
+            res.hrm.nakshatraNameTamil != null
+                ? '${res.hrm.nakshatraNameTamil} (${res.hrm.planetTamil})'
+                : '${res.hrm.planetTamil} (${res.hrm.planetEnglish})',
+          ),
           if (res.npl != null)
             _buildResultRow('NPL (பிரசன்ன லக்னம்)', '${res.npl!.rasiTamil} (${res.npl!.bhava}-ம் பாவம்)'),
           if (res.jeevaSareera != null) ...[
@@ -758,6 +763,12 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
       icon: Icons.dark_mode_rounded,
       child: Column(
         children: [
+          if (hrm.nakshatraNameTamil != null)
+            _buildDetailRow(
+              'பிரசன்ன நட்சத்திரம் (HRM):',
+              '${hrm.nakshatraNameTamil} (${hrm.nakshatraNameEnglish ?? ''})',
+              highlightValue: true,
+            ),
           _buildDetailRow('HRM கிரகம்:', '${hrm.planetTamil} (${hrm.planetEnglish})', highlightValue: true),
           _buildDetailRow('HRM தொடங்கிய நேரம்:', DateFormat('hh:mm:ss a').format(hrm.startTime)),
           _buildDetailRow('HRM முடியும் நேரம்:', DateFormat('hh:mm:ss a').format(hrm.endTime)),
@@ -831,7 +842,9 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
                         Expanded(
                           flex: 3,
                           child: Text(
-                            '${seg.planetTamil} (${seg.planetEnglish})',
+                            seg.nakshatraNameTamil != null
+                                ? '${seg.nakshatraNameTamil} (${seg.planetTamil})'
+                                : '${seg.planetTamil} (${seg.planetEnglish})',
                             style: GoogleFonts.outfit(
                               fontSize: 12,
                               fontWeight: seg.isCurrentSegment ? FontWeight.bold : FontWeight.w500,

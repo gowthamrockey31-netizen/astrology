@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../services/astrology_calculator.dart';
+import '../../services/geocoding_service.dart';
 import '../engine/jamakkol_aspect_calculator.dart';
 import '../engine/jamakkol_engine.dart';
 import '../models/jamakkol_models.dart';
@@ -194,79 +195,282 @@ class _JamakkolLiveScreenState extends State<JamakkolLiveScreen> with WidgetsBin
   }
 
   void _showLocationPicker() {
+    String? selectedState;
+    String searchQuery = '';
+    List<GeocodingLocation> onlineResults = [];
+    bool isSearchingOnline = false;
+    Timer? debounce;
+
+    final orderedStates = [
+      ...GeocodingService.indianStates.where((s) => s.name == 'Tamil Nadu'),
+      ...GeocodingService.indianStates.where((s) => s.name != 'Tamil Nadu'),
+    ];
+
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF0F172A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Row(
-                  children: [
-                    const Icon(Icons.location_on_rounded, color: Color(0xFFFFD700)),
-                    const SizedBox(width: 8),
-                    Text(
-                      _isTamil ? 'இடத்தைத் தேர்ந்தெடுக்கவும்' : 'Select Location',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(color: Colors.white12),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: presetLocations.length,
-                  itemBuilder: (ctx, idx) {
-                    final loc = presetLocations[idx];
-                    final isSelected = loc.name == _selectedLocation.name;
-                    return ListTile(
-                      title: Text(
-                        loc.name,
-                        style: TextStyle(
-                          color: isSelected ? const Color(0xFFFFD700) : Colors.white,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final queryTrim = searchQuery.trim().toLowerCase();
+
+            // Filter preset locations if matching query & no specific non-TN state filter
+            final matchingPresets = (selectedState == null || selectedState == 'Tamil Nadu')
+                ? presetLocations.where((p) {
+                    if (queryTrim.isEmpty) return true;
+                    return p.name.toLowerCase().contains(queryTrim);
+                  }).toList()
+                : <JamakkolLocation>[];
+
+            // Offline cities/towns from GeocodingService across all states
+            final offlineMatches = GeocodingService.searchCities(
+              searchQuery,
+              stateFilter: selectedState,
+            );
+
+            // Build combined unique list
+            final List<JamakkolLocation> combinedLocations = [...matchingPresets];
+            final seenNames = matchingPresets.map((e) => e.name.toLowerCase()).toSet();
+
+            void addGeoLocation(GeocodingLocation g) {
+              final label = g.state.isNotEmpty ? '${g.cityName}, ${g.state}' : g.displayName;
+              final key = g.cityName.toLowerCase();
+              if (!seenNames.contains(key) && !seenNames.contains(label.toLowerCase())) {
+                seenNames.add(label.toLowerCase());
+                combinedLocations.add(
+                  JamakkolLocation(
+                    name: label,
+                    latitude: g.latitude,
+                    longitude: g.longitude,
+                    timezone: g.timezone,
+                  ),
+                );
+              }
+            }
+
+            for (final g in offlineMatches) {
+              addGeoLocation(g);
+            }
+            for (final g in onlineResults) {
+              addGeoLocation(g);
+            }
+
+            return DraggableScrollableSheet(
+              initialChildSize: 0.78,
+              minChildSize: 0.5,
+              maxChildSize: 0.92,
+              expand: false,
+              builder: (_, scrollController) {
+                return SafeArea(
+                  child: Column(
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(vertical: 8),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      subtitle: Text(
-                        'Lat: ${loc.latitude}°, Lon: ${loc.longitude}° (UTC+${loc.timezone})',
-                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.location_on_rounded, color: Color(0xFFFFD700)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _isTamil ? 'இடத்தைத் தேர்ந்தெடுக்கவும்' : 'Select Location',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, color: Colors.white54),
+                              onPressed: () {
+                                debounce?.cancel();
+                                Navigator.pop(ctx);
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                      trailing: isSelected ? const Icon(Icons.check, color: Color(0xFFFFD700)) : null,
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        setState(() {
-                          _selectedLocation = loc;
-                          _recalculateChart();
-                        });
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+                      // Search field for State, City, Town
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        child: TextField(
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: _isTamil
+                                ? 'மாநிலம், நகரம், ஊர் தேடுக (Search State, City, Town)...'
+                                : 'Search State, City or Town...',
+                            hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                            prefixIcon: const Icon(Icons.search, color: Color(0xFFFFD700), size: 20),
+                            suffixIcon: isSearchingOnline
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFFFFD700),
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: 0.06),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: Colors.white24),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: Colors.white24),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: Color(0xFFFFD700)),
+                            ),
+                          ),
+                          onChanged: (val) {
+                            setSheetState(() {
+                              searchQuery = val;
+                            });
+                            debounce?.cancel();
+                            if (val.trim().length >= 3) {
+                              setSheetState(() => isSearchingOnline = true);
+                              debounce = Timer(const Duration(milliseconds: 450), () async {
+                                final q = selectedState != null ? '$val, $selectedState' : val;
+                                final res = await GeocodingService.searchPlaces(q);
+                                if (ctx.mounted) {
+                                  setSheetState(() {
+                                    onlineResults = res;
+                                    isSearchingOnline = false;
+                                  });
+                                }
+                              });
+                            } else {
+                              setSheetState(() {
+                                onlineResults = [];
+                                isSearchingOnline = false;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                      // State filter chips (All States + Tamil Nadu + all Indian states)
+                      SizedBox(
+                        height: 40,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(
+                                  _isTamil ? 'அனைத்தும் (All)' : 'All States',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: selectedState == null ? Colors.black : Colors.white70,
+                                    fontWeight: selectedState == null ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                                selected: selectedState == null,
+                                selectedColor: const Color(0xFFFFD700),
+                                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                                onSelected: (_) {
+                                  setSheetState(() => selectedState = null);
+                                },
+                              ),
+                            ),
+                            ...orderedStates.map((st) {
+                              final isSel = selectedState == st.name;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    _isTamil ? '${st.nameTamil} (${st.code})' : st.name,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isSel ? Colors.black : Colors.white70,
+                                      fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                    ),
+                                  ),
+                                  selected: isSel,
+                                  selectedColor: const Color(0xFFFFD700),
+                                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                                  onSelected: (_) {
+                                    setSheetState(() => selectedState = isSel ? null : st.name);
+                                  },
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const Divider(color: Colors.white12),
+                      Expanded(
+                        child: combinedLocations.isEmpty
+                            ? Center(
+                                child: Text(
+                                  _isTamil ? 'இடம் கிடைக்கவில்லை' : 'No locations found',
+                                  style: const TextStyle(color: Colors.white54),
+                                ),
+                              )
+                            : ListView.builder(
+                                controller: scrollController,
+                                itemCount: combinedLocations.length,
+                                itemBuilder: (ctx, idx) {
+                                  final loc = combinedLocations[idx];
+                                  final isSelected = loc.name == _selectedLocation.name;
+                                  return ListTile(
+                                    title: Text(
+                                      loc.name,
+                                      style: TextStyle(
+                                        color: isSelected ? const Color(0xFFFFD700) : Colors.white,
+                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Lat: ${loc.latitude.toStringAsFixed(4)}°, Lon: ${loc.longitude.toStringAsFixed(4)}° (UTC+${loc.timezone})',
+                                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                    ),
+                                    trailing: isSelected
+                                        ? const Icon(Icons.check, color: Color(0xFFFFD700))
+                                        : null,
+                                    onTap: () {
+                                      debounce?.cancel();
+                                      Navigator.pop(ctx);
+                                      setState(() {
+                                        _selectedLocation = loc;
+                                        _recalculateChart();
+                                      });
+                                    },
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
         );
       },
-    );
+    ).whenComplete(() => debounce?.cancel());
   }
 
   void _showArudamSelector() {
