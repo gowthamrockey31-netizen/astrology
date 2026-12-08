@@ -80,9 +80,9 @@ void main() {
       expect(controller.focusedTamilMonthName, equals('புரட்டாசி'));
       final purattasiGrid = controller.getMonthGridDays();
       final purattasiDay1 = purattasiGrid.firstWhere((d) => d != null && d.tamilDay == 1);
-      expect(purattasiDay1!.date, equals(DateTime(2026, 9, 18)));
+      expect(purattasiDay1!.date, equals(DateTime(2026, 9, 17)));
       expect(purattasiDay1.tamilDay, equals(1));
-      expect(purattasiDay1.weekdayTa, equals('வெள்ளி'));
+      expect(purattasiDay1.weekdayTa, equals('வியாழன்'));
 
       // Previous Month -> back to Aavani
       controller.previousMonth();
@@ -104,12 +104,12 @@ void main() {
         {'name': 'வைகாசி', 'days': 31, 'start': DateTime(2026, 5, 15), 'end': DateTime(2026, 6, 14)},
         {'name': 'ஆனி', 'days': 32, 'start': DateTime(2026, 6, 15), 'end': DateTime(2026, 7, 16)},
         {'name': 'ஆடி', 'days': 31, 'start': DateTime(2026, 7, 17), 'end': DateTime(2026, 8, 16)},
-        {'name': 'ஆவணி', 'days': 32, 'start': DateTime(2026, 8, 17), 'end': DateTime(2026, 9, 17)},
-        {'name': 'புரட்டாசி', 'days': 30, 'start': DateTime(2026, 9, 18), 'end': DateTime(2026, 10, 17)},
-        {'name': 'ஐப்பசி', 'days': 30, 'start': DateTime(2026, 10, 18), 'end': DateTime(2026, 11, 16)},
-        {'name': 'கார்த்திகை', 'days': 29, 'start': DateTime(2026, 11, 17), 'end': DateTime(2026, 12, 15)},
-        {'name': 'மார்கழி', 'days': 30, 'start': DateTime(2026, 12, 16), 'end': DateTime(2027, 1, 14)},
-        {'name': 'தை', 'days': 29, 'start': DateTime(2027, 1, 15), 'end': DateTime(2027, 2, 12)},
+        {'name': 'ஆவணி', 'days': 31, 'start': DateTime(2026, 8, 17), 'end': DateTime(2026, 9, 16)},
+        {'name': 'புரட்டாசி', 'days': 30, 'start': DateTime(2026, 9, 17), 'end': DateTime(2026, 10, 16)},
+        {'name': 'ஐப்பசி', 'days': 30, 'start': DateTime(2026, 10, 17), 'end': DateTime(2026, 11, 15)},
+        {'name': 'கார்த்திகை', 'days': 30, 'start': DateTime(2026, 11, 16), 'end': DateTime(2026, 12, 15)},
+        {'name': 'மார்கழி', 'days': 29, 'start': DateTime(2026, 12, 16), 'end': DateTime(2027, 1, 13)},
+        {'name': 'தை', 'days': 30, 'start': DateTime(2027, 1, 14), 'end': DateTime(2027, 2, 12)},
         {'name': 'மாசி', 'days': 30, 'start': DateTime(2027, 2, 13), 'end': DateTime(2027, 3, 14)},
         {'name': 'பங்குனி', 'days': 30, 'start': DateTime(2027, 3, 15), 'end': DateTime(2027, 4, 13)},
       ];
@@ -167,10 +167,10 @@ void main() {
       expect(aadiFirst.tamilDay, equals(1));
 
       // 4. Margazhi -> Thai
-      final margazhiLast = provider.calculateSync(date: DateTime(2027, 1, 14), location: location);
+      final margazhiLast = provider.calculateSync(date: DateTime(2027, 1, 13), location: location);
       expect(margazhiLast.tamilMonth, equals('மார்கழி'));
-      expect(margazhiLast.tamilDay, equals(30));
-      final thaiFirst = provider.calculateSync(date: DateTime(2027, 1, 15), location: location);
+      expect(margazhiLast.tamilDay, equals(29));
+      final thaiFirst = provider.calculateSync(date: DateTime(2027, 1, 14), location: location);
       expect(thaiFirst.tamilMonth, equals('தை'));
       expect(thaiFirst.tamilDay, equals(1));
 
@@ -180,13 +180,13 @@ void main() {
       expect(sep16.tamilDay, equals(31));
 
       final sep17 = provider.calculateSync(date: DateTime(2026, 9, 17), location: location);
-      expect(sep17.tamilMonth, equals('ஆவணி'));
-      expect(sep17.tamilDay, equals(32));
+      expect(sep17.tamilMonth, equals('புரட்டாசி'));
+      expect(sep17.tamilDay, equals(1));
       expect(sep17.weekdayTa, equals('வியாழன்'));
 
       final sep18 = provider.calculateSync(date: DateTime(2026, 9, 18), location: location);
       expect(sep18.tamilMonth, equals('புரட்டாசி'));
-      expect(sep18.tamilDay, equals(1));
+      expect(sep18.tamilDay, equals(2));
       expect(sep18.weekdayTa, equals('வெள்ளி'));
     });
 
@@ -340,6 +340,129 @@ void main() {
       expect(find.text('சந்திராஷ்டம ராசி'), findsOneWidget);
       expect(find.text('சூலம் திசை'), findsOneWidget);
       expect(find.text('பரிகாரம்'), findsOneWidget);
+    });
+
+    test('9. Avani (31 days) & Karthigai (30 days) day counts and month transitions in Monthly & Daily Calendar', () {
+      // Monthly Calendar: Avani 2026
+      final avaniCtrl = TamilCalendarController(
+        initialLocation: location,
+        initialDate: DateTime(2026, 8, 20),
+      );
+      final avaniDays = avaniCtrl.getMonthGridDays().where((d) => d != null).map((d) => d!).toList();
+      expect(avaniDays.length, equals(31));
+      expect(avaniDays.first.tamilMonth, equals('ஆவணி'));
+      expect(avaniDays.first.tamilDay, equals(1));
+      expect(avaniDays.first.date, equals(DateTime(2026, 8, 17)));
+      expect(avaniDays.last.tamilMonth, equals('ஆவணி'));
+      expect(avaniDays.last.tamilDay, equals(31));
+      expect(avaniDays.last.date, equals(DateTime(2026, 9, 16)));
+      expect(avaniDays.map((d) => d.date).toSet().length, equals(31));
+
+      // Monthly Calendar: Purattasi 2026 (starts Sep 17)
+      final purattasiCtrl = TamilCalendarController(
+        initialLocation: location,
+        initialDate: DateTime(2026, 9, 17),
+      );
+      final purattasiDays = purattasiCtrl.getMonthGridDays().where((d) => d != null).map((d) => d!).toList();
+      expect(purattasiDays.length, equals(30));
+      expect(purattasiDays.first.tamilMonth, equals('புரட்டாசி'));
+      expect(purattasiDays.first.tamilDay, equals(1));
+      expect(purattasiDays.first.date, equals(DateTime(2026, 9, 17)));
+
+      // Monthly Calendar: Karthigai 2026 (starts Nov 16, 30 days)
+      final karthigaiCtrl = TamilCalendarController(
+        initialLocation: location,
+        initialDate: DateTime(2026, 11, 20),
+      );
+      final karthigaiDays = karthigaiCtrl.getMonthGridDays().where((d) => d != null).map((d) => d!).toList();
+      expect(karthigaiDays.length, equals(30));
+      expect(karthigaiDays.first.tamilMonth, equals('கார்த்திகை'));
+      expect(karthigaiDays.first.tamilDay, equals(1));
+      expect(karthigaiDays.first.date, equals(DateTime(2026, 11, 16)));
+      expect(karthigaiDays.last.tamilMonth, equals('கார்த்திகை'));
+      expect(karthigaiDays.last.tamilDay, equals(30));
+      expect(karthigaiDays.last.date, equals(DateTime(2026, 12, 15)));
+      expect(karthigaiDays.map((d) => d.date).toSet().length, equals(30));
+
+      // Daily Calendar / Provider transitions (no missing or duplicate dates)
+      final sep16 = provider.getTamilDate(DateTime(2026, 9, 16), location: location);
+      final sep17 = provider.getTamilDate(DateTime(2026, 9, 17), location: location);
+      expect(sep16.tamilMonth, equals('ஆவணி'));
+      expect(sep16.tamilDay, equals(31));
+      expect(sep17.tamilMonth, equals('புரட்டாசி'));
+      expect(sep17.tamilDay, equals(1));
+
+      final nov15 = provider.getTamilDate(DateTime(2026, 11, 15), location: location);
+      final nov16 = provider.getTamilDate(DateTime(2026, 11, 16), location: location);
+      final dec15 = provider.getTamilDate(DateTime(2026, 12, 15), location: location);
+      final dec16 = provider.getTamilDate(DateTime(2026, 12, 16), location: location);
+      expect(nov15.tamilMonth, equals('ஐப்பசி'));
+      expect(nov15.tamilDay, equals(30));
+      expect(nov16.tamilMonth, equals('கார்த்திகை'));
+      expect(nov16.tamilDay, equals(1));
+      expect(dec15.tamilMonth, equals('கார்த்திகை'));
+      expect(dec15.tamilDay, equals(30));
+      expect(dec16.tamilMonth, equals('மார்கழி'));
+      expect(dec16.tamilDay, equals(1));
+    });
+
+    test('10. All 12 Tamil Months (2026) match Reference Counts, Boundaries, and Daily Calendar', () {
+      const expected = [
+        ('சித்திரை', 31, 4, 14, 5, 14),
+        ('வைகாசி', 31, 5, 15, 6, 14),
+        ('ஆனி', 32, 6, 15, 7, 16),
+        ('ஆடி', 31, 7, 17, 8, 16),
+        ('ஆவணி', 31, 8, 17, 9, 16),
+        ('புரட்டாசி', 30, 9, 17, 10, 16),
+        ('ஐப்பசி', 30, 10, 17, 11, 15),
+        ('கார்த்திகை', 30, 11, 16, 12, 15),
+        ('மார்கழி', 29, 12, 16, 1, 13),
+        ('தை', 30, 1, 14, 2, 12),
+        ('மாசி', 30, 2, 13, 3, 14),
+        ('பங்குனி', 30, 3, 15, 4, 13),
+      ];
+
+      final seenDates = <DateTime>{};
+      for (int m = 0; m < 12; m++) {
+        final (name, daysCount, sM, sD, eM, eD) = expected[m];
+        final startYear = m < 9 ? 2026 : 2027;
+        final endYear = m < 8 ? 2026 : 2027;
+        final expectedStart = DateTime(startYear, sM, sD);
+        final expectedEnd = DateTime(endYear, eM, eD);
+
+        final monthData = provider.getTamilMonthData(
+          tamilYear: 2026,
+          tamilMonthIndex: m,
+          location: location,
+        );
+
+        expect(monthData.tamilMonth, equals(name));
+        expect(monthData.startDate, equals(expectedStart));
+        expect(monthData.endDate, equals(expectedEnd));
+        expect(monthData.days.length, equals(daysCount), reason: '$name day count mismatch');
+        expect(monthData.days.first.tamilDay, equals(1));
+        expect(monthData.days.last.tamilDay, equals(daysCount));
+
+        // Verify consecutive days, no duplicates, and Monthly vs Daily Calendar parity
+        for (int idx = 0; idx < monthData.days.length; idx++) {
+          final day = monthData.days[idx];
+          expect(seenDates.add(day.date), isTrue, reason: 'Duplicate date ${day.date}');
+          expect(day.tamilMonth, equals(name));
+          expect(day.tamilDay, equals(idx + 1));
+
+          final daily = provider.getTamilDate(day.date, location: location);
+          expect(daily.tamilMonth, equals(day.tamilMonth));
+          expect(daily.tamilDay, equals(day.tamilDay));
+        }
+
+        // Next day belongs to next month Day 1 (or 2027 Chithirai 1)
+        final nextDay = provider.getTamilDate(
+          DateTime(expectedEnd.year, expectedEnd.month, expectedEnd.day + 1),
+          location: location,
+        );
+        expect(nextDay.tamilDay, equals(1));
+      }
+      expect(seenDates.length, equals(365));
     });
   });
 }

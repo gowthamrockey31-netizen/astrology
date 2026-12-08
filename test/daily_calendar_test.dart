@@ -367,7 +367,7 @@ void main() {
       }
       final case2026 = DailyCalendarEngine.calculate(targetDate: DateTime(2026, 10, 21));
       expect(case2026.tamilMonth, equals('ஐப்பசி'));
-      expect(case2026.tamilDay, equals(4));
+      expect(case2026.tamilDay, equals(5));
 
       // Transitions and middle of months across all 12 Tamil months
       final transitions = [
@@ -378,15 +378,20 @@ void main() {
         (DateTime(2026, 7, 16), 'ஆனி', 32),
         (DateTime(2026, 7, 17), 'ஆடி', 1),
         (DateTime(2026, 8, 17), 'ஆவணி', 1),
-        (DateTime(2026, 9, 17), 'ஆவணி', 32),
-        (DateTime(2026, 9, 18), 'புரட்டாசி', 1),
-        (DateTime(2026, 10, 17), 'புரட்டாசி', 30),
-        (DateTime(2026, 10, 18), 'ஐப்பசி', 1),
-        (DateTime(2026, 11, 17), 'கார்த்திகை', 1),
+        (DateTime(2026, 9, 16), 'ஆவணி', 31),
+        (DateTime(2026, 9, 17), 'புரட்டாசி', 1),
+        (DateTime(2026, 10, 16), 'புரட்டாசி', 30),
+        (DateTime(2026, 10, 17), 'ஐப்பசி', 1),
+        (DateTime(2026, 11, 16), 'கார்த்திகை', 1),
+        (DateTime(2026, 12, 15), 'கார்த்திகை', 30),
         (DateTime(2026, 12, 16), 'மார்கழி', 1),
-        (DateTime(2027, 1, 15), 'தை', 1),
+        (DateTime(2027, 1, 13), 'மார்கழி', 29),
+        (DateTime(2027, 1, 14), 'தை', 1),
+        (DateTime(2027, 2, 12), 'தை', 30),
         (DateTime(2027, 2, 13), 'மாசி', 1),
+        (DateTime(2027, 3, 14), 'மாசி', 30),
         (DateTime(2027, 3, 15), 'பங்குனி', 1),
+        (DateTime(2027, 4, 13), 'பங்குனி', 30),
       ];
       for (final t in transitions) {
         final res = DailyCalendarEngine.calculate(targetDate: t.$1);

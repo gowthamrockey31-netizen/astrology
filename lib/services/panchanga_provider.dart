@@ -186,14 +186,14 @@ class AstronomicalPanchangaProvider implements PanchangaProvider {
       DateTime(2026, 5, 15), // 1: வைகாசி (Vaikasi 1)
       DateTime(2026, 6, 15), // 2: ஆனி (Aani 1)
       DateTime(2026, 7, 17), // 3: ஆடி (Aadi 1)
-      DateTime(2026, 8, 17), // 4: ஆவணி (Aavani 1)
-      DateTime(2026, 9, 18), // 5: புரட்டாசி (Purattasi 1 -> Sep 19 = Purattasi 2)
-      DateTime(2026, 10, 18), // 6: ஐப்பசி (Aippasi 1)
-      DateTime(2026, 11, 17), // 7: கார்த்திகை (Karthigai 1)
-      DateTime(2026, 12, 16), // 8: மார்கழி (Margazhi 1)
-      DateTime(2027, 1, 15),  // 9: தை (Thai 1 - Pongal)
-      DateTime(2027, 2, 13),  // 10: மாசி (Masi 1)
-      DateTime(2027, 3, 15),  // 11: பங்குனி (Panguni 1)
+      DateTime(2026, 8, 17), // 4: ஆவணி (Aavani 1 -> 31 days: Aug 17 - Sep 16)
+      DateTime(2026, 9, 17), // 5: புரட்டாசி (Purattasi 1 -> 30 days: Sep 17 - Oct 16)
+      DateTime(2026, 10, 17), // 6: ஐப்பசி (Aippasi 1 -> 30 days: Oct 17 - Nov 15)
+      DateTime(2026, 11, 16), // 7: கார்த்திகை (Karthigai 1 -> 30 days: Nov 16 - Dec 15)
+      DateTime(2026, 12, 16), // 8: மார்கழி (Margazhi 1 -> 29 days: Dec 16 - Jan 13)
+      DateTime(2027, 1, 14),  // 9: தை (Thai 1 -> 30 days: Jan 14 - Feb 12)
+      DateTime(2027, 2, 13),  // 10: மாசி (Maasi 1 -> 30 days: Feb 13 - Mar 14)
+      DateTime(2027, 3, 15),  // 11: பங்குனி (Panguni 1 -> 30 days: Mar 15 - Apr 13)
     ],
     2027: [
       DateTime(2027, 4, 14), DateTime(2027, 5, 15), DateTime(2027, 6, 16),
@@ -452,7 +452,7 @@ class AstronomicalPanchangaProvider implements PanchangaProvider {
     DateTime cur = startDate;
     while (!cur.isAfter(endDate)) {
       days.add(calculateSync(date: cur, location: loc));
-      cur = cur.add(const Duration(days: 1));
+      cur = DateTime(cur.year, cur.month, cur.day + 1);
     }
 
     final tamilDateInfo = getTamilDate(startDate, location: loc);

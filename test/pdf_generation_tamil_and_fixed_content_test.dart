@@ -155,5 +155,60 @@ void main() {
       expect(otherPdf, isNotNull);
       expect(otherPdf.length, greaterThan(1000));
     });
+
+    test('Test 9: PDF Lagna, Navamsam, Janma Dasa/Bhukti, and Running Dasa/Bhukti match Horoscope & Dasha Calculators', () async {
+      final user = UserModel(
+        id: 'test_dasha_pdf_01',
+        name: 'Test Native',
+        mobile: '+91 9876543210',
+        dob: '1995-08-15',
+        timeOfBirth: '08:30 AM',
+        placeOfBirth: 'Chennai',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        country: 'India',
+        gender: 'Male',
+        zodiac: '',
+        nakshatra: '',
+        lagna: '',
+        walletBalance: 0.0,
+        profilePhoto: '',
+        latitude: 13.0827,
+        longitude: 80.2707,
+        timezone: 5.5,
+      );
+
+      final calcDate = DateTime(2026, 12, 8);
+      final pdfData = PdfGeneratorService.computePdfData(
+        user: user,
+        calculationDate: calcDate,
+      );
+
+      // Must match actual 08:30 AM birth time (not 00:00 midnight)
+      expect(pdfData.notes.lagna, startsWith(pdfData.astroData.lagna.rasiNameTa));
+      expect(pdfData.astroData.lagna.navamsaIndex, inInclusiveRange(0, 11));
+
+      // Janma Dasa & Janma Bhukti must be populated and match Moon star lord
+      expect(pdfData.janmaDashaLordTa, equals(pdfData.astroData.moon.tamilStarLord));
+      expect(pdfData.janmaDashaBalance, contains('வ,'));
+      expect(pdfData.janmaDashaBalance, contains('மா,'));
+      expect(pdfData.janmaDashaBalance, contains('நா'));
+      expect(pdfData.janmaBhuktiLordTa, isNotEmpty);
+
+      // Running Dasa & Running Bhukti must be populated with remaining Y/M/D and dd-MM-yyyy end date
+      expect(pdfData.runningDashaLordTa, isNot(equals('—')));
+      expect(pdfData.runningDashaRemaining, contains('வ,'));
+      expect(RegExp(r'^\d{2}-\d{2}-\d{4}$').hasMatch(pdfData.runningDashaEndDate), isTrue);
+
+      expect(pdfData.runningBhuktiLordTa, isNot(equals('—')));
+      expect(pdfData.runningBhuktiRemaining, contains('வ,'));
+      expect(RegExp(r'^\d{2}-\d{2}-\d{4}$').hasMatch(pdfData.runningBhuktiEndDate), isTrue);
+
+      final bytes = await PdfGeneratorService.generateHoroscopePdf(
+        user: user,
+        calculationDate: calcDate,
+      );
+      expect(bytes.length, greaterThan(1000));
+    });
   });
 }

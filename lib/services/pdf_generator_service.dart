@@ -7,26 +7,159 @@ import '../models/horoscope_calculation_result.dart';
 import '../models/jaathaga_kurippugal_model.dart';
 import '../models/user_model.dart';
 import 'astrology_calculator.dart';
+import 'dasha_calculator.dart';
 import 'jaathaga_kurippugal_calculator.dart';
 import 'pdf_font_manager.dart';
 import 'pdf_settings_service.dart';
 
 class PdfGeneratorService {
-  /// Generates the complete 1-page Tamil Sidereal Horoscope PDF with dynamic Customer / Astrologer details
-  /// and permanent, immutable Software Footer and Slokam.
-  static Future<Uint8List> generateHoroscopePdf({
-    required UserModel user,
-  }) async {
-    await PdfFontManager.loadFonts();
+  /// Parses [user.dob] and [user.timeOfBirth] identically to SouthIndianJathagamWidget.
+  static DateTime parseBirthDateTime(UserModel user) {
+    final parsedDob = DateTime.tryParse(user.dob) ?? DateTime(1996, 6, 15);
+    final tobStr = user.timeOfBirth.trim();
+    final tobParts = tobStr.split(':');
+    int hour = 8;
+    int minute = 30;
+    int second = 0;
+    if (tobParts.length >= 2) {
+      hour = int.tryParse(tobParts[0].replaceAll(RegExp(r'[^0-9]'), '')) ?? 8;
+      minute = int.tryParse(tobParts[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? 30;
+      if (tobParts.length >= 3) {
+        second = int.tryParse(tobParts[2].replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      }
+      if (tobStr.toUpperCase().contains('PM') && hour < 12) hour += 12;
+      if (tobStr.toUpperCase().contains('AM') && hour == 12) hour = 0;
+    }
+    return DateTime(parsedDob.year, parsedDob.month, parsedDob.day, hour, minute, second);
+  }
 
-    final pdf = pw.Document();
+  static String _formatYmdFromDays(int totalDays) {
+    final safeDays = totalDays < 0 ? 0 : totalDays;
+    final y = safeDays ~/ 365;
+    final remDays = safeDays % 365;
+    final m = remDays ~/ 30;
+    final d = remDays % 30;
+    return '${y.toString().padLeft(2, '0')} வ, ${m.toString().padLeft(2, '0')} மா, ${d.toString().padLeft(2, '0')} நா';
+  }
+
+  static String _formatDateDdMmYyyy(DateTime dt) {
+    return '${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}';
+  }
+
+  /// Computes synchronized Horoscope, Notes, and Dasha/Bhukti details for PDF rendering.
+  static ({
+    HoroscopeCalculationResult astroData,
+    JaathagaKurippugalResult notes,
+    String janmaDashaLordTa,
+    String janmaDashaBalance,
+    String janmaBhuktiLordTa,
+    String runningDashaLordTa,
+    String runningDashaRemaining,
+    String runningDashaEndDate,
+    String runningBhuktiLordTa,
+    String runningBhuktiRemaining,
+    String runningBhuktiEndDate,
+  }) computePdfData({
+    required UserModel user,
+    DateTime? calculationDate,
+  }) {
+    final birthDateTime = parseBirthDateTime(user);
+    final calcDate = calculationDate ?? DateTime.now();
+
     final astroData = AstrologyCalculator.calculateHoroscope(
-      dateOfBirth: DateTime.tryParse(user.dob) ?? DateTime(1996, 6, 15),
+      dateOfBirth: birthDateTime,
       latitude: user.latitude,
       longitude: user.longitude,
       utcOffsetHours: user.timezone,
     );
-    final notes = JaathagaKurippugalCalculator.calculateNotes(user: user);
+    final notes = JaathagaKurippugalCalculator.calculateNotes(
+      user: user,
+      birthDateTime: birthDateTime,
+    );
+
+    final dashaSummary = VimshottariDashaCalculator.getDashaSummary(
+      moonLongitude: astroData.moon.longitude,
+      dateOfBirth: birthDateTime,
+      now: calcDate,
+    );
+    final timeline = VimshottariDashaCalculator.calculateDashaTimeline(
+      moonLongitude: astroData.moon.longitude,
+      dateOfBirth: birthDateTime,
+      now: calcDate,
+    );
+
+    // 1. Janma Dasa & Janma Antar Dasa (Birth Bhukti)
+    final firstMd = timeline.first;
+    final janmaDashaLordTa = firstMd.lordTa;
+    final janmaDashaBalance = dashaSummary['birthDashaBalance'] ?? '—';
+
+    DashaPeriod janmaBhukti = firstMd.subPeriods.first;
+    for (final b in firstMd.subPeriods) {
+      if (!birthDateTime.isBefore(b.startDate) && birthDateTime.isBefore(b.endDate)) {
+        janmaBhukti = b;
+        break;
+      }
+    }
+    final janmaBhuktiLordTa = janmaBhukti.lordTa;
+
+    // 2. Current Running Dasa & Running Bhukti at calcDate
+    DashaPeriod? activeMd;
+    for (final md in timeline) {
+      if (md.isActive || (!calcDate.isBefore(md.startDate) && !calcDate.isAfter(md.endDate))) {
+        activeMd = md;
+        break;
+      }
+    }
+
+    DashaPeriod? activeBh;
+    if (activeMd != null) {
+      for (final bh in activeMd.subPeriods) {
+        if (bh.isActive || (!calcDate.isBefore(bh.startDate) && !calcDate.isAfter(bh.endDate))) {
+          activeBh = bh;
+          break;
+        }
+      }
+    }
+
+    final runningDashaLordTa = activeMd?.lordTa ?? '—';
+    final runningDashaRemaining = activeMd != null
+        ? _formatYmdFromDays(activeMd.endDate.difference(calcDate).inDays)
+        : '—';
+    final runningDashaEndDate = activeMd != null ? _formatDateDdMmYyyy(activeMd.endDate) : '—';
+
+    final runningBhuktiLordTa = activeBh?.lordTa ?? '—';
+    final runningBhuktiRemaining = activeBh != null
+        ? _formatYmdFromDays(activeBh.endDate.difference(calcDate).inDays)
+        : '—';
+    final runningBhuktiEndDate = activeBh != null ? _formatDateDdMmYyyy(activeBh.endDate) : '—';
+
+    return (
+      astroData: astroData,
+      notes: notes,
+      janmaDashaLordTa: janmaDashaLordTa,
+      janmaDashaBalance: janmaDashaBalance,
+      janmaBhuktiLordTa: janmaBhuktiLordTa,
+      runningDashaLordTa: runningDashaLordTa,
+      runningDashaRemaining: runningDashaRemaining,
+      runningDashaEndDate: runningDashaEndDate,
+      runningBhuktiLordTa: runningBhuktiLordTa,
+      runningBhuktiRemaining: runningBhuktiRemaining,
+      runningBhuktiEndDate: runningBhuktiEndDate,
+    );
+  }
+
+  /// Generates the complete 1-page Tamil Sidereal Horoscope PDF with dynamic Customer / Astrologer details
+  /// and permanent, immutable Software Footer and Slokam.
+  static Future<Uint8List> generateHoroscopePdf({
+    required UserModel user,
+    DateTime? calculationDate,
+  }) async {
+    await PdfFontManager.loadFonts();
+
+    final pdf = pw.Document();
+    final data = computePdfData(user: user, calculationDate: calculationDate);
+    final astroData = data.astroData;
+    final notes = data.notes;
     final settings = PdfSettingsService.currentSettings;
 
     final fontReg = PdfFontManager.regularFont;
@@ -121,7 +254,22 @@ class PdfGeneratorService {
               pw.SizedBox(height: 8),
 
               // 8. Dasha Summary & Permanent Footer
-              _buildDashaFooterBlock(settings, astroData, notes, fontReg, fontBold, fallbackFonts),
+              _buildDashaFooterBlock(
+                settings: settings,
+                notes: notes,
+                janmaDashaLordTa: data.janmaDashaLordTa,
+                janmaDashaBalance: data.janmaDashaBalance,
+                janmaBhuktiLordTa: data.janmaBhuktiLordTa,
+                runningDashaLordTa: data.runningDashaLordTa,
+                runningDashaRemaining: data.runningDashaRemaining,
+                runningDashaEndDate: data.runningDashaEndDate,
+                runningBhuktiLordTa: data.runningBhuktiLordTa,
+                runningBhuktiRemaining: data.runningBhuktiRemaining,
+                runningBhuktiEndDate: data.runningBhuktiEndDate,
+                fontReg: fontReg,
+                fontBold: fontBold,
+                fallbackFonts: fallbackFonts,
+              ),
             ],
           );
         },
@@ -667,42 +815,95 @@ class PdfGeneratorService {
     );
   }
 
-  /// 8. Dasha Footer with Permanent Fixed Software Footer
-  static pw.Widget _buildDashaFooterBlock(
-    CustomerPdfSettings settings,
-    HoroscopeCalculationResult astro,
-    JaathagaKurippugalResult notes,
-    pw.Font fontReg,
-    pw.Font fontBold,
-    List<pw.Font> fallbackFonts,
-  ) {
+  /// 8. Dasha Footer with Janma Dasa, Running Dasa, Running Bhukti & Permanent Fixed Software Footer
+  static pw.Widget _buildDashaFooterBlock({
+    required CustomerPdfSettings settings,
+    required JaathagaKurippugalResult notes,
+    required String janmaDashaLordTa,
+    required String janmaDashaBalance,
+    required String janmaBhuktiLordTa,
+    required String runningDashaLordTa,
+    required String runningDashaRemaining,
+    required String runningDashaEndDate,
+    required String runningBhuktiLordTa,
+    required String runningBhuktiRemaining,
+    required String runningBhuktiEndDate,
+    required pw.Font fontReg,
+    required pw.Font fontBold,
+    required List<pw.Font> fallbackFonts,
+  }) {
     return pw.Container(
       decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 0.8)),
-      padding: const pw.EdgeInsets.all(4),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              _txt(
-                'பிறந்த நேர திசா இருப்பு : ${astro.moon.tamilStarLord} திசை இருப்பு',
-                style: pw.TextStyle(
-                  font: fontBold,
-                  fontFallback: fallbackFonts,
-                  fontSize: 8,
+              // Left column: Janma Dasa Balance & Janma Antar Dasa (Birth Bhukti)
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _txt(
+                      'ஜெனன தசா $janmaDashaLordTa இருப்பு : $janmaDashaBalance',
+                      style: pw.TextStyle(
+                        font: fontBold,
+                        fontFallback: fallbackFonts,
+                        fontSize: 8,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    _txt(
+                      'ஜெனன அந்தர் தசா (புத்தி) : $janmaBhuktiLordTa',
+                      style: pw.TextStyle(
+                        font: fontBold,
+                        fontFallback: fallbackFonts,
+                        fontSize: 8,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    _txt(
+                      'நட்சத்திரம் சென்ற நாழிகை : ${notes.nakshatraNazhi}',
+                      style: pw.TextStyle(
+                        font: fontReg,
+                        fontFallback: fallbackFonts,
+                        fontSize: 7.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              _txt(
-                'நட்சத்திரம் சென்ற நாழிகை : ${notes.nakshatraNazhi}',
-                style: pw.TextStyle(
-                  font: fontReg,
-                  fontFallback: fallbackFonts,
-                  fontSize: 8,
+              pw.SizedBox(width: 8),
+              // Right column: Current Running Dasa & Current Running Bhukti
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _txt(
+                      'நடப்பு தசா $runningDashaLordTa இருப்பு : $runningDashaRemaining ( $runningDashaEndDate வரை )',
+                      style: pw.TextStyle(
+                        font: fontBold,
+                        fontFallback: fallbackFonts,
+                        fontSize: 8,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    _txt(
+                      'நடப்பு புத்தி $runningBhuktiLordTa இருப்பு : $runningBhuktiRemaining ( $runningBhuktiEndDate வரை )',
+                      style: pw.TextStyle(
+                        font: fontBold,
+                        fontFallback: fallbackFonts,
+                        fontSize: 8,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          pw.SizedBox(height: 3),
+          pw.SizedBox(height: 4),
           // Permanent Application Software Footer (Fixed / Dynamic Fallback)
           pw.Center(
             child: _txt(
