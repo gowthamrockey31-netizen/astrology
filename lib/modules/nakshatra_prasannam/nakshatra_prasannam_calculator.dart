@@ -216,11 +216,9 @@ class NakshatraPrasannaCalculator {
     );
   }
 
-  /// 8. Calculate Jeeva & Sareera (Meena Nadi Rules 1–4, Book p. 22)
-  /// Rule 1: Jeeva = star lord of sourcePlanet; Sareera = star lord of Jeeva.
-  /// Rule 2: If Jeeva is in its own nakshatra, its Rasi lord becomes Sareera.
-  /// Rule 3 & 4: If Jeeva (or Sareera) is conjunct other planets in the same Rasi,
-  /// the strongest planet in the conjunction (Own Sign > Exalted > Own Nakshatra) takes the role.
+  /// 8. Calculate Jeeva & Sareera
+  /// Jeeva: Determined from Source Planet's star lord (with existing conjunction strength rule).
+  /// Sareera: Strictly the nakshatra lord of the nakshatra occupied by the Jeeva Planet.
   static JeevaSareeraResult? calculateJeevaSareera({
     required Planet sourcePlanet,
     required Map<Planet, double> planetLongitudes,
@@ -228,24 +226,20 @@ class NakshatraPrasannaCalculator {
     final sourceLon = planetLongitudes[sourcePlanet];
     if (sourceLon == null) return null;
 
-    // Rule 1: Initial Jeeva planet is the star lord of source planet
+    // 1. Identify Jeeva Planet using existing calculation
     final jeevaPos = getNakshatraPosition(sourceLon);
     final jeevaPlanet = _strongestConjunctPlanet(
       basePlanet: jeevaPos.lord,
       planetLongitudes: planetLongitudes,
     );
 
-    // Rule 1 & 2: Sareera planet is the star lord of Jeeva (or Rasi lord if Jeeva is in own star)
-    final jeevaLon = planetLongitudes[jeevaPlanet] ?? sourceLon;
-    final sareeraPos = getNakshatraPosition(jeevaLon);
-    final baseSareera = (sareeraPos.lord == jeevaPlanet)
-        ? kRasis[(normalizeLongitude(jeevaLon) / 30.0).floor().clamp(0, 11)].lord
-        : sareeraPos.lord;
+    // 2. Retrieve exact sidereal longitude of the Jeeva Planet
+    final jeevaLon = planetLongitudes[jeevaPlanet];
+    if (jeevaLon == null) return null;
 
-    final sareeraPlanet = _strongestConjunctPlanet(
-      basePlanet: baseSareera,
-      planetLongitudes: planetLongitudes,
-    );
+    // 3. Determine nakshatra occupied by the Jeeva Planet and assign its lord as Sareera Planet
+    final sareeraPos = getNakshatraPosition(jeevaLon);
+    final sareeraPlanet = sareeraPos.lord;
 
     final rel = evaluatePlanetaryRelation(jeevaPlanet, sareeraPlanet);
 

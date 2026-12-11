@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/astrology_calculator.dart';
 import '../../services/auth_service.dart';
+import '../../services/geocoding_service.dart';
 import '../../widgets/cosmic_background.dart';
 import 'nakshatra_prasannam_calculator.dart';
 import 'nakshatra_prasannam_data.dart';
@@ -28,11 +30,23 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
   String _place = 'Chennai';
   double _latitude = 13.0827;
   double _longitude = 80.2707;
+  double _timezone = 5.5;
 
-  // Controllers for degrees
+  // Controllers for location & degrees
+  final TextEditingController _placeController = TextEditingController();
+  final TextEditingController _latController = TextEditingController();
+  final TextEditingController _lonController = TextEditingController();
+  final TextEditingController _timezoneController = TextEditingController();
   final TextEditingController _moonSunriseLonController = TextEditingController();
   final TextEditingController _moonQuestionLonController = TextEditingController();
   final TextEditingController _ascendantLonController = TextEditingController();
+
+  // Location autocomplete state
+  List<GeocodingLocation> _locationSuggestions = [];
+  bool _showLocationSuggestions = false;
+  bool _isSearchingLocation = false;
+  String? _locationSearchStatus;
+  Timer? _locationSearchDebounce;
 
   final Map<Planet, TextEditingController> _planetControllers = {
     Planet.sun: TextEditingController(),
@@ -62,12 +76,18 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
     _sunriseTime = const TimeOfDay(hour: 6, minute: 0);
 
     _initFromProfile();
+    _syncLocationControllers();
     _loadLiveTransitPositions();
     _runCalculation();
   }
 
   @override
   void dispose() {
+    _locationSearchDebounce?.cancel();
+    _placeController.dispose();
+    _latController.dispose();
+    _lonController.dispose();
+    _timezoneController.dispose();
     _moonSunriseLonController.dispose();
     _moonQuestionLonController.dispose();
     _ascendantLonController.dispose();
@@ -75,6 +95,13 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  void _syncLocationControllers() {
+    _placeController.text = _place;
+    _latController.text = _latitude.toStringAsFixed(4);
+    _lonController.text = _longitude.toStringAsFixed(4);
+    _timezoneController.text = _timezone.toString();
   }
 
   void _initFromProfile() {
@@ -86,7 +113,66 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
       }
       if (user.latitude != 0.0) _latitude = user.latitude;
       if (user.longitude != 0.0) _longitude = user.longitude;
+      if (user.timezone != 0.0) _timezone = user.timezone;
     }
+  }
+
+  void _onPlaceSearchChanged(String val) {
+    _place = val;
+    _locationSearchDebounce?.cancel();
+    final trimmed = val.trim();
+
+    if (trimmed.isEmpty) {
+      final defaults = GeocodingService.searchOffline('');
+      setState(() {
+        _locationSuggestions = defaults;
+        _showLocationSuggestions = defaults.isNotEmpty;
+        _isSearchingLocation = false;
+        _locationSearchStatus = null;
+      });
+      return;
+    }
+
+    final offline = GeocodingService.searchOffline(trimmed);
+    setState(() {
+      _locationSuggestions = offline;
+      _showLocationSuggestions = offline.isNotEmpty || trimmed.length >= 2;
+      _isSearchingLocation = offline.length < 3 && trimmed.length >= 2;
+      _locationSearchStatus = offline.isEmpty && trimmed.length >= 2
+          ? 'ஆன்லைனில் தேடுகிறது...'
+          : null;
+    });
+
+    if (offline.length < 3 && trimmed.length >= 2) {
+      _locationSearchDebounce = Timer(const Duration(milliseconds: 350), () async {
+        final results = await GeocodingService.searchPlaces(trimmed);
+        if (!mounted) return;
+        setState(() {
+          _locationSuggestions = results;
+          _isSearchingLocation = false;
+          _showLocationSuggestions = results.isNotEmpty || trimmed.length >= 2;
+          _locationSearchStatus = results.isEmpty
+              ? 'பொருத்தமான இடம் கிடைக்கவில்லை. Lat/Lon கைமுறையாக உள்ளிடலாம்.'
+              : null;
+        });
+      });
+    }
+  }
+
+  void _selectLocation(GeocodingLocation loc) {
+    _locationSearchDebounce?.cancel();
+    setState(() {
+      _place = loc.state.isNotEmpty ? '${loc.cityName}, ${loc.state}' : loc.displayName;
+      _latitude = loc.latitude;
+      _longitude = loc.longitude;
+      _timezone = loc.timezone;
+      _syncLocationControllers();
+      _showLocationSuggestions = false;
+      _locationSearchStatus = null;
+      _isSearchingLocation = false;
+    });
+    _loadLiveTransitPositions();
+    _runCalculation();
   }
 
   /// Load live transit planetary longitudes and astronomical sunrise
@@ -105,7 +191,7 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
         qDateTime,
         _latitude,
         _longitude,
-        5.5,
+        _timezone,
       );
       final sunriseDt = sunTimes['sunrise'] ?? DateTime(qDateTime.year, qDateTime.month, qDateTime.day, 6, 0);
       _sunriseTime = TimeOfDay.fromDateTime(sunriseDt);
@@ -115,7 +201,7 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
         dateOfBirth: qDateTime,
         latitude: _latitude,
         longitude: _longitude,
-        utcOffsetHours: 5.5,
+        utcOffsetHours: _timezone,
       );
 
       // 3. Ephemeris at Sunrise
@@ -123,7 +209,7 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
         dateOfBirth: sunriseDt,
         latitude: _latitude,
         longitude: _longitude,
-        utcOffsetHours: 5.5,
+        utcOffsetHours: _timezone,
       );
 
       final moonSunriseLon = horoscopeSunrise.moon.longitude;
@@ -368,35 +454,13 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'பிரசன்ன உள்ளீட்டு விவரங்கள்',
-                style: GoogleFonts.cinzel(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.lightGold,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _loadLiveTransitPositions();
-                    _runCalculation();
-                  });
-                },
-                icon: const Icon(Icons.flash_on_rounded, color: AppColors.primaryGold, size: 16),
-                label: Text(
-                  'Live Now',
-                  style: GoogleFonts.outfit(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryGold,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'பிரசன்ன உள்ளீட்டு விவரங்கள்',
+            style: GoogleFonts.cinzel(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppColors.lightGold,
+            ),
           ),
           const Divider(color: Colors.white12, height: 16),
 
@@ -464,38 +528,159 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Place & Coords Row
+          // Place Search & Auto-Coordinates Section (with Manual Fallback)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _placeController,
+                  style: GoogleFonts.outfit(fontSize: 13, color: Colors.white),
+                  onTap: () {
+                    final list = _placeController.text.trim().isEmpty
+                        ? GeocodingService.searchOffline('')
+                        : GeocodingService.searchOffline(_placeController.text);
+                    setState(() {
+                      _locationSuggestions = list;
+                      _showLocationSuggestions = list.isNotEmpty;
+                    });
+                  },
+                  onChanged: _onPlaceSearchChanged,
+                  decoration: InputDecoration(
+                    labelText: 'இடம் தேடுக (Search City, Town, Village)',
+                    hintText: 'எ.கா: Chennai, Tiruppur, Madurai...',
+                    hintStyle: GoogleFonts.outfit(fontSize: 11, color: Colors.white38),
+                    labelStyle: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primaryGold, size: 18),
+                    suffixIcon: (_isSearchingLocation || _placeController.text.isNotEmpty)
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_isSearchingLocation)
+                                const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryGold),
+                                  ),
+                                ),
+                              if (_placeController.text.isNotEmpty)
+                                IconButton(
+                                  tooltip: 'Clear',
+                                  icon: const Icon(Icons.clear_rounded, color: AppColors.textSecondary, size: 18),
+                                  onPressed: () {
+                                    _placeController.clear();
+                                    _onPlaceSearchChanged('');
+                                  },
+                                ),
+                            ],
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    filled: true,
+                    fillColor: Colors.black26,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Colors.white12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_showLocationSuggestions) ...[
+            const SizedBox(height: 6),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 180),
+              decoration: BoxDecoration(
+                color: AppColors.cardSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.primaryGold.withValues(alpha: 0.6)),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                clipBehavior: Clip.antiAlias,
+                child: _locationSuggestions.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(
+                          _locationSearchStatus ?? 'இடம் கிடைக்கவில்லை.',
+                          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _locationSuggestions.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1, color: Colors.white12),
+                        itemBuilder: (context, index) {
+                          final loc = _locationSuggestions[index];
+                          return ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            leading: const Icon(Icons.location_on_rounded, color: AppColors.primaryGold, size: 18),
+                            title: Text(
+                              loc.state.isNotEmpty ? '${loc.cityName}, ${loc.state}' : loc.displayName,
+                              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
+                            subtitle: Text(
+                              'Lat: ${loc.latitude.toStringAsFixed(4)}, Lon: ${loc.longitude.toStringAsFixed(4)} | UTC+${loc.timezone}',
+                              style: GoogleFonts.outfit(fontSize: 10, color: AppColors.textSecondary),
+                            ),
+                            onTap: () => _selectLocation(loc),
+                          );
+                        },
+                      ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          // Lat, Lon & Timezone Row (auto-populated from search, editable as manual fallback)
           Row(
             children: [
               Expanded(
-                flex: 2,
-                child: _buildTextField(
-                  label: 'இடம் (Place)',
-                  initialValue: _place,
-                  onChanged: (val) => _place = val,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildTextField(
+                child: _buildControllerTextField(
                   label: 'அட்சரேகை (Lat)',
-                  initialValue: _latitude.toStringAsFixed(4),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  controller: _latController,
                   onChanged: (val) {
-                    final d = double.tryParse(val);
-                    if (d != null) _latitude = d;
+                    final d = double.tryParse(val.trim());
+                    if (d != null) {
+                      _latitude = d;
+                      _loadLiveTransitPositions();
+                      _runCalculation();
+                    }
                   },
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _buildTextField(
+                child: _buildControllerTextField(
                   label: 'தீர்க்கரேகை (Lon)',
-                  initialValue: _longitude.toStringAsFixed(4),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  controller: _lonController,
                   onChanged: (val) {
-                    final d = double.tryParse(val);
-                    if (d != null) _longitude = d;
+                    final d = double.tryParse(val.trim());
+                    if (d != null) {
+                      _longitude = d;
+                      _loadLiveTransitPositions();
+                      _runCalculation();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildControllerTextField(
+                  label: 'நேர மண்டலம் (TZ)',
+                  controller: _timezoneController,
+                  onChanged: (val) {
+                    final d = double.tryParse(val.trim());
+                    if (d != null) {
+                      _timezone = d;
+                      _loadLiveTransitPositions();
+                      _runCalculation();
+                    }
                   },
                 ),
               ),
@@ -1261,32 +1446,6 @@ class _NakshatraPrasannaScreenState extends State<NakshatraPrasannaScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTextField({
-    required String label,
-    required String initialValue,
-    TextInputType keyboardType = TextInputType.text,
-    required ValueChanged<String> onChanged,
-  }) {
-    return TextFormField(
-      initialValue: initialValue,
-      keyboardType: keyboardType,
-      style: GoogleFonts.outfit(fontSize: 13, color: Colors.white),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        filled: true,
-        fillColor: Colors.black26,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.white12),
-        ),
-      ),
-      onChanged: onChanged,
     );
   }
 

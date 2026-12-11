@@ -20,7 +20,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     // Verify header
-    expect(find.text('பிருகு நந்தி நாடி - முறை 1'), findsOneWidget);
+    expect(find.text('பிருகு நந்தி நாடி'), findsOneWidget);
+    expect(find.text('பிருகு நந்தி நாடி - முறை 1'), findsNothing);
 
     // Verify removed birth input button is NOT present
     expect(find.text('முறை 1 கணிப்பு செய்க (Calculate Method 1)'), findsNothing);

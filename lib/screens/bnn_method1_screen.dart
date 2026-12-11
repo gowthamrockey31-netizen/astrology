@@ -153,6 +153,8 @@ class _BnnMethod1ScreenState extends State<BnnMethod1Screen> {
                 if (_errorMessage != null) _buildErrorCard(),
 
                 if (_result != null) ...[
+                  BnnRasiChartCard(result: _result!),
+                  const SizedBox(height: 16),
                   _buildPlanetaryDegreeOrderTable(),
                   const SizedBox(height: 20),
                   _buildPlanetSelectorTabs(),
@@ -183,7 +185,7 @@ class _BnnMethod1ScreenState extends State<BnnMethod1Screen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'பிருகு நந்தி நாடி - முறை 1',
+                'பிருகு நந்தி நாடி',
                 style: GoogleFonts.cinzel(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -690,5 +692,310 @@ class _BnnMethod1ScreenState extends State<BnnMethod1Screen> {
       ),
     );
   }
+}
 
+/// South Indian Rasi Chart mirroring KP Rasi Chart layout & styling,
+/// backed strictly by existing BNN planetary positions and Lagna.
+class BnnRasiChartCard extends StatelessWidget {
+  final BnnMethod1Result result;
+
+  const BnnRasiChartCard({super.key, required this.result});
+
+  static const Map<int, int> _bnnGridIndexToRasiIndex = {
+    0: 11, // Meenam (Pisces)
+    1: 0,  // Mesham (Aries)
+    2: 1,  // Rishabam (Taurus)
+    3: 2,  // Mithunam (Gemini)
+    7: 3,  // Kadagam (Cancer)
+    11: 4, // Simmam (Leo)
+    15: 5, // Kanni (Virgo)
+    14: 6, // Thulam (Libra)
+    13: 7, // Viruchigam (Scorpio)
+    12: 8, // Dhanusu (Sagittarius)
+    8: 9,  // Makaram (Capricorn)
+    4: 10, // Kumbam (Aquarius)
+  };
+
+  static const List<String> _bnnRasiNamesTa = [
+    'மேஷம்', 'ரிஷபம்', 'மிதுனம்', 'கடகம்',
+    'சிம்மம்', 'கன்னி', 'துலாம்', 'விருச்சிகம்',
+    'தனுசு', 'மகரம்', 'கும்பம்', 'மீனம்',
+  ];
+
+  static const Map<String, String> _bnnPlanetShortTa = {
+    'Sun': 'சூரி',
+    'Moon': 'சந்',
+    'Mars': 'செவ்',
+    'Mercury': 'புத',
+    'Jupiter': 'குரு',
+    'Venus': 'சுக்',
+    'Saturn': 'சனி',
+    'Rahu': 'ராகு',
+    'Ketu': 'கேது',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<int, List<BnnMethod1Planet>> signPlanets = {};
+    for (final p in result.planetaryPositions) {
+      final rasiIdx = (p.sign - 1).clamp(0, 11);
+      signPlanets.putIfAbsent(rasiIdx, () => []).add(p);
+    }
+    final ascSignIdx = (result.lagna.sign - 1).clamp(0, 11);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderGold.withValues(alpha: 0.5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.grid_view_rounded, color: AppColors.primaryGold, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'ராசி சக்கரம் (BNN RASI CHART)',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.lightGold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'தென்னிந்திய ராசி கட்டம் • 12 ராசிகள் & BNN கிரக நிலைகள்',
+            style: GoogleFonts.outfit(
+              fontSize: 11.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: AspectRatio(
+                aspectRatio: 1.0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.backgroundDeep,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primaryGold, width: 1.5),
+                  ),
+                  child: Stack(
+                    children: [
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                        ),
+                        itemCount: 16,
+                        itemBuilder: (context, index) {
+                          final isCenter = (index == 5 || index == 6 || index == 9 || index == 10);
+                          if (isCenter) {
+                            return const SizedBox.shrink();
+                          }
+
+                          final rasiIdx = _bnnGridIndexToRasiIndex[index] ?? 0;
+                          final rasiTa = _bnnRasiNamesTa[rasiIdx];
+                          final planets = signPlanets[rasiIdx] ?? [];
+                          final isAscendantSign = (rasiIdx == ascSignIdx);
+
+                          return _buildBnnSignCell(
+                            rasiTa: rasiTa,
+                            planets: planets,
+                            isAscendantSign: isAscendantSign,
+                          );
+                        },
+                      ),
+
+                      // Center 2x2 Info Area
+                      Center(
+                        child: FractionallySizedBox(
+                          widthFactor: 0.5,
+                          heightFactor: 0.5,
+                          child: Container(
+                            margin: const EdgeInsets.all(3),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.backgroundMid.withValues(alpha: 0.95),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppColors.borderGold.withValues(alpha: 0.6),
+                                width: 1,
+                              ),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'BNN',
+                                    style: GoogleFonts.cinzel(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primaryGold,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'ராசி சக்கரம்',
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.lightGold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    height: 1,
+                                    width: 60,
+                                    color: AppColors.primaryGold.withValues(alpha: 0.3),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'லக்னம்: ${result.lagna.signNameTa} ${result.lagna.formattedDMS}',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 10,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                  if (result.place.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      result.place,
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 9.5,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBnnSignCell({
+    required String rasiTa,
+    required List<BnnMethod1Planet> planets,
+    required bool isAscendantSign,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isAscendantSign
+            ? AppColors.primaryGold.withValues(alpha: 0.12)
+            : AppColors.cardSurface.withValues(alpha: 0.6),
+        border: Border.all(
+          color: isAscendantSign
+              ? AppColors.primaryGold
+              : AppColors.borderGold.withValues(alpha: 0.3),
+          width: 0.7,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    rasiTa,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.bold,
+                      color: isAscendantSign ? AppColors.lightGold : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                if (isAscendantSign)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0.5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGold,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(
+                      'லக்',
+                      style: GoogleFonts.outfit(
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (planets.isNotEmpty)
+              Wrap(
+                spacing: 2,
+                runSpacing: 1.5,
+                children: planets.map((p) {
+                  final shortName = _bnnPlanetShortTa[p.planetKey] ?? p.planetName;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 0.5),
+                    decoration: BoxDecoration(
+                      color: AppColors.backgroundDeep.withValues(alpha: 0.8),
+                      borderRadius: BorderRadius.circular(3),
+                      border: Border.all(
+                        color: p.isRetrograde
+                            ? Colors.orangeAccent.withValues(alpha: 0.6)
+                            : AppColors.primaryGold.withValues(alpha: 0.3),
+                        width: 0.5,
+                      ),
+                    ),
+                    child: Text(
+                      '${p.isRetrograde ? "Ⓞ" : ""}$shortName',
+                      style: GoogleFonts.outfit(
+                        fontSize: 8,
+                        fontWeight: FontWeight.w600,
+                        color: p.isRetrograde ? Colors.orangeAccent : AppColors.lightGold,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

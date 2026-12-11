@@ -1,9 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:astrocall/models/bnn_method1_model.dart';
 import 'package:astrocall/engine/bnn_method1_engine.dart';
 import 'package:astrocall/engine/bnn_method1_relation_engine.dart';
 import 'package:astrocall/data/bnn_method1_karakatwa.dart';
 import 'package:astrocall/providers/bnn_method1_chart_provider.dart';
+import 'package:astrocall/screens/bnn_method1_screen.dart';
 
 void main() {
   group('BNN Method 1 Unit Tests', () {
@@ -356,6 +358,95 @@ void main() {
       // Real Dasha result attached
       expect(result.dashaResult, isNotNull);
       expect(result.dashaResult!.balanceFormatted.contains('மகா தசை'), isTrue);
+    });
+
+    // 13. UI Widget Validation: BnnMethod1Screen renders South Indian Rasi Chart cleanly on Desktop & Mobile
+    testWidgets('13. BnnMethod1Screen displays South Indian Rasi Chart with all 12 Rasis & BNN planets', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(const MaterialApp(home: BnnMethod1Screen()));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('ராசி சக்கரம் (BNN RASI CHART)'), findsOneWidget);
+      expect(find.text('BNN'), findsOneWidget);
+      expect(find.text('BNN METHOD 1'), findsNothing);
+      expect(find.text('லக்'), findsOneWidget);
+
+      // Verify all 12 Rasi labels exist in the grid
+      const rasis = [
+        'மேஷம்', 'ரிஷபம்', 'மிதுனம்', 'கடகம்',
+        'சிம்மம்', 'கன்னி', 'துலாம்', 'விருச்சிகம்',
+        'தனுசு', 'மகரம்', 'கும்பம்', 'மீனம்',
+      ];
+      for (final r in rasis) {
+        expect(find.text(r), findsWidgets);
+      }
+
+      // Verify GridView and existing planetary table + Karakatwas remain present
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.text('கிரக நிலைகள் & டிகிரி வரிசை (Planetary Positions & Degree Order)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Cross-check every BNN planet's calculated sign appears inside its corresponding Rasi cell
+      final calcResult = DefaultBnnMethod1ChartProvider.calculateSync(
+        birthDateTime: DateTime(1996, 6, 15, 8, 30),
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        placeName: 'Chennai',
+      );
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: BnnRasiChartCard(result: calcResult))));
+      await tester.pump();
+
+      const shortMap = {
+        'Sun': 'சூரி',
+        'Moon': 'சந்',
+        'Mars': 'செவ்',
+        'Mercury': 'புத',
+        'Jupiter': 'குரு',
+        'Venus': 'சுக்',
+        'Saturn': 'சனி',
+        'Rahu': 'ராகு',
+        'Ketu': 'கேது',
+      };
+      for (final p in calcResult.planetaryPositions) {
+        final shortName = shortMap[p.planetKey]!;
+        final expectedBadge = '${p.isRetrograde ? "Ⓞ" : ""}$shortName';
+        expect(find.text(expectedBadge), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('14. BnnRasiChartCard renders without overflow on mobile portrait (360x640)', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final result = DefaultBnnMethod1ChartProvider.calculateSync(
+        birthDateTime: DateTime(1996, 6, 15, 8, 30),
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        placeName: 'Chennai',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: BnnRasiChartCard(result: result),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('ராசி சக்கரம் (BNN RASI CHART)'), findsOneWidget);
+      expect(find.byType(GridView), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

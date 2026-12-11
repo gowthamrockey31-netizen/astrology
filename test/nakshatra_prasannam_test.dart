@@ -279,8 +279,8 @@ void main() {
       expect(result.jeevaSareera!.sareeraPlanet, equals(Planet.sun));
     });
 
-    // 13. PDF Worked Example 3 (26.05.2021, Thiruchendur, Book p. 35) & Meena Nadi Rule 2
-    test('13. PDF Example 3 (26.05.2021) + Meena Nadi Rule 2 (own nakshatra -> Rasi lord Sareera)', () {
+    // 13. PDF Worked Example 3 (26.05.2021, Thiruchendur, Book p. 35)
+    test('13. PDF Example 3 (26.05.2021): HRM Revati (Mercury)', () {
       final sunrise = DateTime(2021, 5, 26, 5, 56, 0);
       final question = DateTime(2021, 5, 26, 15, 57, 0); // 3:57 PM
       // Remaining 68 min (05:56 -> 07:04) out of 76 min in Anusham (index 16, 213.3333°..226.6667°)
@@ -293,17 +293,69 @@ void main() {
       );
       expect(hrm.nakshatraNameTamil, equals('ரேவதி'));
       expect(hrm.hrmPlanet, equals(Planet.mercury));
+    });
 
-      // Rule 2: If Jeeva is in its own nakshatra (e.g. Sun in Krittika 2 in Taurus), Rasi lord (Venus) becomes Sareera
-      final jsRule2 = NakshatraPrasannaCalculator.calculateJeevaSareera(
-        sourcePlanet: Planet.mars,
+    // 14. Sareera Planet must strictly be Jeeva Planet's Nakshatra Lord (NOT sign lord)
+    test('14. Sareera Planet is strictly Jeeva Nakshatra Lord across all 27 nakshatras & screenshot case', () {
+      // Screenshot regression case:
+      // Source = Mercury in Anusham (215° -> Saturn star) => Jeeva = Saturn
+      // Saturn in Uttara Bhadrapada (344° in Pisces -> Saturn star, sign lord Jupiter)
+      // Sareera MUST be Saturn (star lord of Uttara Bhadrapada), NOT Jupiter (sign lord of Pisces)!
+      final screenshotCase = NakshatraPrasannaCalculator.calculateJeevaSareera(
+        sourcePlanet: Planet.mercury,
         planetLongitudes: {
-          Planet.mars: 28.0,   // Krittika 1 in Mesham -> Jeeva = Sun
-          Planet.sun: 33.50,   // Krittika 2 in Taurus (own star of Sun!) -> Rasi lord of Taurus = Venus
+          Planet.mercury: 215.0, // Anusham (Saturn star) in Scorpio
+          Planet.saturn: 344.0,  // Uttara Bhadrapada (Saturn star) in Pisces
+          Planet.jupiter: 100.0, // Pushya in Cancer
         },
       );
-      expect(jsRule2!.jeevaPlanet, equals(Planet.sun));
-      expect(jsRule2.sareeraPlanet, equals(Planet.venus));
+      expect(screenshotCase, isNotNull);
+      expect(screenshotCase!.jeevaPlanet, equals(Planet.saturn));
+      expect(screenshotCase.sareeraPlanet, equals(Planet.saturn));
+      expect(screenshotCase.relation, equals(PlanetaryRelationship.same));
+
+      // Verify all 27 nakshatras for Jeeva Planet produce exact nakshatra lord as Sareera
+      const starSpan = 40.0 / 3.0;
+      for (int idx = 0; idx < 27; idx++) {
+        final midLon = idx * starSpan + 1.0;
+        final expectedSareera = kNakshatras[idx].lord;
+        // Put source Mercury in Mula (242°, Sagittarius) or Ashwini (2°, Aries) so it is never in the same sign as Ketu
+        final sourceLon = (midLon >= 240.0 && midLon < 270.0) ? 2.0 : 242.0;
+        final res = NakshatraPrasannaCalculator.calculateJeevaSareera(
+          sourcePlanet: Planet.mercury,
+          planetLongitudes: {
+            Planet.mercury: sourceLon, // Ashwini or Mula -> Ketu
+            Planet.ketu: midLon,
+          },
+        );
+        expect(res, isNotNull);
+        expect(res!.jeevaPlanet, equals(Planet.ketu));
+        expect(
+          res.sareeraPlanet,
+          equals(expectedSareera),
+          reason: 'Nakshatra $idx (${kNakshatras[idx].englishName}) lord mismatch',
+        );
+      }
+
+      // Boundary test: just before & at Uttara Bhadrapada / Revati boundary (346.6667°)
+      final beforeRevati = NakshatraPrasannaCalculator.calculateJeevaSareera(
+        sourcePlanet: Planet.mercury,
+        planetLongitudes: {
+          Planet.mercury: 215.0, // Anusham -> Saturn
+          Planet.saturn: 346.66, // Uttara Bhadrapada end -> Saturn
+        },
+      );
+      expect(beforeRevati!.sareeraPlanet, equals(Planet.saturn));
+
+      final inRevati = NakshatraPrasannaCalculator.calculateJeevaSareera(
+        sourcePlanet: Planet.mercury,
+        planetLongitudes: {
+          Planet.mercury: 215.0, // Anusham -> Saturn
+          Planet.saturn: 346.67, // Revati start -> Mercury
+        },
+      );
+      expect(inRevati!.sareeraPlanet, equals(Planet.mercury));
+      expect(inRevati.relation, equals(PlanetaryRelationship.friend));
     });
   });
 }
