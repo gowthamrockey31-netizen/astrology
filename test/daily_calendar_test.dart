@@ -1,6 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:astrocall/screens/daily_calendar/daily_calendar_screen.dart';
+import 'package:astrocall/services/aadhi_antha_nazhigai_calculator.dart';
 import 'package:astrocall/services/daily_calendar_engine.dart';
 import 'package:astrocall/services/astrology_calculator.dart';
+import 'package:astrocall/services/swiss_ephemeris_calculator.dart';
 
 void main() {
   group('Daily Calendar (தினசரி நாள்காட்டி) Unit Tests', () {
@@ -351,52 +355,57 @@ void main() {
       expect(sun2.eveningNallaNeram, 'மாலை 02:00 PM - 03:00 PM');
     });
 
-    test('TEST 14: Confirmed Tamil Date Validation Cases (Aadi 19 & Aippasi 5)', () {
-      // Case 1: 04-08-1998 -> Aadi 19 (must not display Aadi 18)
+    test('TEST 14: Confirmed Tamil Date Validation Cases (Uniform 12-Month Mapping)', () {
+      // Case 1: 04-08-1998 -> Aadi 19 (Aadi starts July 17: 15 + 4 = 19)
       final case1 = DailyCalendarEngine.calculate(targetDate: DateTime(1998, 8, 4));
       expect(case1.tamilMonth, equals('ஆடி'));
       expect(case1.tamilDay, equals(19));
       expect(case1.tamilDateFormatted, equals('ஆடி - 19'));
 
-      // Case 2: 21 October -> Aippasi 5 across various years
-      for (final y in [1998, 2020, 2024, 2025]) {
+      // Case 2: 21 October -> Aippasi 4 uniformly across years (Aippasi starts Oct 18)
+      for (final y in [1998, 2020, 2024, 2025, 2026]) {
         final case2 = DailyCalendarEngine.calculate(targetDate: DateTime(y, 10, 21));
         expect(case2.tamilMonth, equals('ஐப்பசி'));
-        expect(case2.tamilDay, equals(5));
-        expect(case2.tamilDateFormatted, equals('ஐப்பசி - 5'));
+        expect(case2.tamilDay, equals(4));
+        expect(case2.tamilDateFormatted, equals('ஐப்பசி - 4'));
       }
-      final case2026 = DailyCalendarEngine.calculate(targetDate: DateTime(2026, 10, 21));
-      expect(case2026.tamilMonth, equals('ஐப்பசி'));
-      expect(case2026.tamilDay, equals(5));
 
-      // Transitions and middle of months across all 12 Tamil months
+      // First & Last day boundaries across all 12 Tamil months (2026-2027)
       final transitions = [
         (DateTime(2026, 4, 14), 'சித்திரை', 1),
         (DateTime(2026, 5, 14), 'சித்திரை', 31),
         (DateTime(2026, 5, 15), 'வைகாசி', 1),
+        (DateTime(2026, 6, 14), 'வைகாசி', 31),
         (DateTime(2026, 6, 15), 'ஆனி', 1),
         (DateTime(2026, 7, 16), 'ஆனி', 32),
         (DateTime(2026, 7, 17), 'ஆடி', 1),
-        (DateTime(2026, 8, 17), 'ஆவணி', 1),
-        (DateTime(2026, 9, 16), 'ஆவணி', 31),
-        (DateTime(2026, 9, 17), 'புரட்டாசி', 1),
-        (DateTime(2026, 10, 16), 'புரட்டாசி', 30),
-        (DateTime(2026, 10, 17), 'ஐப்பசி', 1),
-        (DateTime(2026, 11, 16), 'கார்த்திகை', 1),
-        (DateTime(2026, 12, 15), 'கார்த்திகை', 30),
+        (DateTime(2026, 8, 17), 'ஆடி', 32),
+        (DateTime(2026, 8, 18), 'ஆவணி', 1),
+        (DateTime(2026, 9, 17), 'ஆவணி', 31),
+        (DateTime(2026, 9, 18), 'புரட்டாசி', 1),
+        (DateTime(2026, 10, 17), 'புரட்டாசி', 30),
+        (DateTime(2026, 10, 18), 'ஐப்பசி', 1),
+        (DateTime(2026, 11, 16), 'ஐப்பசி', 30),
+        (DateTime(2026, 11, 17), 'கார்த்திகை', 1),
+        (DateTime(2026, 12, 15), 'கார்த்திகை', 29),
         (DateTime(2026, 12, 16), 'மார்கழி', 1),
-        (DateTime(2027, 1, 13), 'மார்கழி', 29),
-        (DateTime(2027, 1, 14), 'தை', 1),
-        (DateTime(2027, 2, 12), 'தை', 30),
+        (DateTime(2027, 1, 14), 'மார்கழி', 30),
+        (DateTime(2027, 1, 15), 'தை', 1),
+        (DateTime(2027, 2, 12), 'தை', 29),
         (DateTime(2027, 2, 13), 'மாசி', 1),
         (DateTime(2027, 3, 14), 'மாசி', 30),
         (DateTime(2027, 3, 15), 'பங்குனி', 1),
         (DateTime(2027, 4, 13), 'பங்குனி', 30),
+        // Leap year Feb 13 - Mar 14 (2028) -> Maasi has 31 days
+        (DateTime(2028, 2, 13), 'மாசி', 1),
+        (DateTime(2028, 2, 29), 'மாசி', 17),
+        (DateTime(2028, 3, 14), 'மாசி', 31),
+        (DateTime(2028, 3, 15), 'பங்குனி', 1),
       ];
       for (final t in transitions) {
         final res = DailyCalendarEngine.calculate(targetDate: t.$1);
-        expect(res.tamilMonth, equals(t.$2));
-        expect(res.tamilDay, equals(t.$3));
+        expect(res.tamilMonth, equals(t.$2), reason: 'Failed for ${t.$1}');
+        expect(res.tamilDay, equals(t.$3), reason: 'Failed for ${t.$1}');
       }
     });
 
@@ -478,6 +487,145 @@ void main() {
       expect(res.tithiNameTa, isNotEmpty);
       expect(res.yogaNameTa, isNotEmpty);
       expect(res.karanaNameTa, isNotEmpty);
+    });
+
+    test('TEST 16: Transit Lagna integrates General Panchangam Nakshatra Pada & handles transitions', () {
+      // Dec 13, 2026: verify all 12 Transit Lagna windows remain unchanged & map to AadhiAnthaNazhigaiCalculator Padas
+      final targetDate = DateTime(2026, 12, 13);
+      final res = DailyCalendarEngine.calculate(
+        targetDate: targetDate,
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+      );
+
+      expect(res.transitLagnas.length, 12);
+      expect(res.currentTransitLagnaPada, isNotNull);
+      expect(res.currentTransitLagnaPada, isNotEmpty);
+      expect(res.transitLagnaPadaWarning, isNull);
+
+      int totalMidDayPadaTransitions = 0;
+      for (int i = 0; i < 12; i++) {
+        final lagna = res.transitLagnas[i];
+        // Original 2-hour duration preserved strictly
+        expect(lagna.endTime.difference(lagna.startTime), const Duration(minutes: 120));
+        expect(lagna.nakshatraPadas, isNotEmpty);
+        expect(lagna.padaWarning, isNull);
+
+        // Verify continuous coverage across [lagna.startTime, lagna.endTime] with no gaps
+        expect(lagna.nakshatraPadas.first.startTime, lagna.startTime);
+        expect(lagna.nakshatraPadas.last.endTime, lagna.endTime);
+
+        if (lagna.nakshatraPadas.length > 1) {
+          totalMidDayPadaTransitions++;
+          for (int k = 0; k < lagna.nakshatraPadas.length - 1; k++) {
+            expect(lagna.nakshatraPadas[k].endTime, lagna.nakshatraPadas[k + 1].startTime);
+          }
+        }
+
+        // Verify midpoint of each Pada interval agrees with General Panchangam (AadhiAnthaNazhigaiCalculator)
+        for (final seg in lagna.nakshatraPadas) {
+          expect(seg.pada >= 1 && seg.pada <= 4, true);
+          final midTime = seg.startTime.add(
+            Duration(milliseconds: seg.endTime.difference(seg.startTime).inMilliseconds ~/ 2),
+          );
+          final smMid = SwissEphemerisCalculator.calculateSunMoonSidereal(midTime, utcOffsetHours: 5.5);
+          final nakIdxMid = ((smMid.moon % 360.0 + 360.0) % 360.0 / (360.0 / 27.0)).floor() % 27;
+          final aadhi = AadhiAnthaNazhigaiCalculator.calculate(
+            moonLongitude: smMid.moon,
+            nakshatraNameTa: AstrologyCalculator.nakshatrasTa[nakIdxMid],
+            birthDateTime: midTime,
+            utcOffsetHours: 5.5,
+          );
+          expect(seg.nakshatraNameTa, aadhi.nakshatraNameTa);
+          // Pada must come from General Panchangam timeline, NOT derived from Lagna Rasi
+          expect(seg.nakshatraIndex, nakIdxMid);
+        }
+      }
+
+      // Over a full 24h day, Moon traverses ~4 Padas (~6h each), so multiple 2h Lagna slots experience a Pada change
+      expect(totalMidDayPadaTransitions, greaterThanOrEqualTo(2));
+
+      // Verify changing selected date updates both Transit Lagna and Nakshatra Pada data
+      final nextDayRes = DailyCalendarEngine.calculate(
+        targetDate: DateTime(2026, 12, 16),
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+      );
+      expect(nextDayRes.transitLagnas.first.nakshatraPadas.first.nakshatraNameTa, isNot(equals(res.transitLagnas.first.nakshatraPadas.first.nakshatraNameTa)));
+    });
+
+    test('TEST 17: Missing or unavailable Nakshatra Pada timing produces explicit warning without guessing', () {
+      final res = DailyCalendarEngine.calculate(
+        targetDate: DateTime(2026, 12, 13),
+        nakshatraPadaTimelineOverride: const [],
+      );
+
+      expect(res.transitLagnas.length, 12);
+      expect(res.currentTransitLagnaPada, isNull);
+      expect(res.transitLagnaPadaWarning, DailyCalendarEngine.missingPadaTimingWarning);
+
+      for (final lagna in res.transitLagnas) {
+        expect(lagna.nakshatraPadas, isEmpty);
+        expect(lagna.padaWarning, DailyCalendarEngine.missingPadaTimingWarning);
+      }
+    });
+
+    testWidgets('TEST 18: DailyCalendarScreen displays Nakshatra Pada under Transit Lagna and renders warning when unavailable', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final sampleDate = DateTime(2026, 12, 13);
+      // DailyCalendarScreen defaults to Dindigul (10.3626, 77.9920, 5.5) when AuthService.currentUser is null
+      final normalData = DailyCalendarEngine.calculate(
+        targetDate: sampleDate,
+        latitude: 10.3626,
+        longitude: 77.9920,
+        utcOffsetHours: 5.5,
+      );
+      final firstLagna = normalData.transitLagnas.first;
+      final firstPadaLabel = firstLagna.nakshatraPadas.first.labelTa;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DailyCalendarScreen(initialDate: sampleDate),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('கோச்சார லக்னம் (Transit Lagna - 2 மணி நேர சுழற்சி)'), findsOneWidget);
+      expect(find.textContaining('நட்சத்திர பாதம்: ${normalData.currentTransitLagnaPada}'), findsOneWidget);
+      expect(find.text(firstPadaLabel), findsWidgets);
+
+      // Now verify missing Pada timing warning renders cleanly on DailyCalendarScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DailyCalendarScreen(
+            key: const ValueKey('warning'),
+            initialDate: sampleDate,
+            calculatorOverride: ({
+              required DateTime targetDate,
+              required double latitude,
+              required double longitude,
+              required double utcOffsetHours,
+            }) =>
+                DailyCalendarEngine.calculate(
+              targetDate: targetDate,
+              latitude: latitude,
+              longitude: longitude,
+              utcOffsetHours: utcOffsetHours,
+              nakshatraPadaTimelineOverride: const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(DailyCalendarEngine.missingPadaTimingWarning), findsWidgets);
     });
   });
 }

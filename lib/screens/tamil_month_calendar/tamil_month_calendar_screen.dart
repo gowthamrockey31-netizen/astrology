@@ -8,6 +8,7 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/calendar/tamil_month_calendar_view.dart';
 import '../../widgets/cosmic_background.dart';
+import '../daily_calendar/daily_calendar_screen.dart';
 
 /// Standalone Module Screen: மாத நாள்காட்டி (Tamil Month Calendar & Panchangam)
 class TamilMonthCalendarScreen extends StatefulWidget {
@@ -127,7 +128,13 @@ class _TamilMonthCalendarScreenState extends State<TamilMonthCalendarScreen> {
                 TamilMonthCalendarView(
                   controller: _tamilCalendarController,
                   onSwitchToDayView: () {
-                    Navigator.of(context).pushNamed('/daily_calendar');
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DailyCalendarScreen(
+                          initialDate: _tamilCalendarController.selectedDate,
+                        ),
+                      ),
+                    );
                   },
                 ).animate().fade(delay: 150.ms),
 

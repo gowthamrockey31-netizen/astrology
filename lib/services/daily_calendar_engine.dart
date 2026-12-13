@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import '../models/daily_calendar_models.dart';
 import '../models/tamil_calendar_models.dart';
+import 'aadhi_antha_nazhigai_calculator.dart';
 import 'astrology_calculator.dart';
 import 'gowri_panchangam_engine.dart';
 import 'panchanga_provider.dart';
@@ -9,6 +10,8 @@ import 'tithi_calculator.dart';
 
 /// Comprehensive Calculation Engine for Daily Calendar (தினசரி நாள்காட்டி)
 class DailyCalendarEngine {
+  static const String missingPadaTimingWarning =
+      'பொது பஞ்சாங்க நட்சத்திர பாத நேரத் தரவு கிடைக்கவில்லை (General Panchangam Nakshatra Pada timing unavailable)';
   /// Weekday names in Tamil
   static const List<String> weekdaysTa = [
     'திங்கள்', 'செவ்வாய்', 'புதன்', 'வியாழன்', 'வெள்ளி', 'சனி', 'ஞாயிறு'
@@ -103,6 +106,7 @@ class DailyCalendarEngine {
     double latitude = 13.0827,
     double longitude = 80.2707,
     double utcOffsetHours = 5.5,
+    List<TransitLagnaNakshatraPada>? nakshatraPadaTimelineOverride,
   }) {
     // 1. Calculate authoritative ephemeris and sunrise/sunset (NOAA EoT + 50' refraction)
     final sunTimes = AstrologyCalculator.calculateSunriseSunset(targetDate, latitude, longitude, utcOffsetHours);
@@ -363,9 +367,20 @@ class DailyCalendarEngine {
     final bool isToday = (nowTime.year == targetDate.year && nowTime.month == targetDate.month && nowTime.day == targetDate.day);
     final DateTime evalTime = isToday ? nowTime : sunrise;
 
+    // Build General Panchangam Nakshatra Pada timeline across the 24-hour Transit Lagna window
+    final DateTime lagnaWindowEnd = sunrise.add(const Duration(hours: 24));
+    final List<TransitLagnaNakshatraPada> padaTimeline = nakshatraPadaTimelineOverride ??
+        buildGeneralPanchangamPadaTimeline(
+          windowStart: sunrise,
+          windowEnd: lagnaWindowEnd,
+          utcOffsetHours: utcOffsetHours,
+        );
+
     final List<DailyLagnaPeriod> transitLagnaList = [];
     int activeLagnaRasi = sunRasiIdx;
     String activeLagnaStr = '${AstrologyCalculator.rasiNamesTa[sunRasiIdx]} (${AstrologyCalculator.rasiNamesEn[sunRasiIdx]})';
+    String? activeLagnaPadaStr;
+    String? overallPadaWarning;
 
     for (int i = 0; i < 12; i++) {
       final pStart = sunrise.add(Duration(minutes: i * 120));
@@ -377,6 +392,29 @@ class DailyCalendarEngine {
         activeLagnaStr = '${AstrologyCalculator.rasiNamesTa[rIdx]} (${AstrologyCalculator.rasiNamesEn[rIdx]})';
       }
 
+      final mapped = _matchPadasToLagnaPeriod(
+        pStart: pStart,
+        pEnd: pEnd,
+        padaTimeline: padaTimeline,
+        timeFormatter: timeFormatter,
+      );
+
+      if (mapped.warning != null && overallPadaWarning == null) {
+        overallPadaWarning = mapped.warning;
+      }
+
+      if (isCurr) {
+        for (final seg in mapped.padas) {
+          if (!evalTime.isBefore(seg.startTime) && evalTime.isBefore(seg.endTime)) {
+            activeLagnaPadaStr = seg.labelTa;
+            break;
+          }
+        }
+        if (activeLagnaPadaStr == null && mapped.padas.isNotEmpty) {
+          activeLagnaPadaStr = mapped.padas.first.labelTa;
+        }
+      }
+
       transitLagnaList.add(DailyLagnaPeriod(
         rasiIndex: rIdx,
         rasiNameTa: AstrologyCalculator.rasiNamesTa[rIdx],
@@ -385,7 +423,18 @@ class DailyCalendarEngine {
         startTime: pStart,
         endTime: pEnd,
         isCurrent: isCurr,
+        nakshatraPadas: mapped.padas,
+        padaWarning: mapped.warning,
       ));
+    }
+
+    if (activeLagnaPadaStr == null && overallPadaWarning == null && transitLagnaList.isNotEmpty) {
+      final fallbackPadas = transitLagnaList.first.nakshatraPadas;
+      if (fallbackPadas.isNotEmpty) {
+        activeLagnaPadaStr = fallbackPadas.first.labelTa;
+      } else {
+        overallPadaWarning = transitLagnaList.first.padaWarning ?? missingPadaTimingWarning;
+      }
     }
 
     // Update rawPlanets with the active Transit Lagna point for the chart display
@@ -469,7 +518,150 @@ class DailyCalendarEngine {
       padaSaramNotes: padaSaramNotes,
       specialEvents: specialEvents,
       currentTransitLagna: activeLagnaStr,
+      currentTransitLagnaPada: activeLagnaPadaStr,
+      transitLagnaPadaWarning: overallPadaWarning,
       transitLagnas: transitLagnaList,
+    );
+  }
+
+  /// Derives the 24-hour Nakshatra Pada timeline by reusing General Panchangam's
+  /// [AadhiAnthaNazhigaiCalculator] (nakshatraStartTime..nakshatraEndTime and padaDurations).
+  static List<TransitLagnaNakshatraPada> buildGeneralPanchangamPadaTimeline({
+    required DateTime windowStart,
+    required DateTime windowEnd,
+    required double utcOffsetHours,
+  }) {
+    const double nakSpan = 360.0 / 27.0;
+    final timeFormatter = DateFormat('hh:mm a');
+    final List<TransitLagnaNakshatraPada> timeline = [];
+
+    DateTime cursor = windowStart;
+    DateTime? prevNakEnd;
+
+    for (int iter = 0; iter < 6 && cursor.isBefore(windowEnd); iter++) {
+      DateTime probe = (iter == 0) ? cursor : cursor.add(const Duration(minutes: 2));
+      var sm = SwissEphemerisCalculator.calculateSunMoonSidereal(probe, utcOffsetHours: utcOffsetHours);
+      var normMoon = (sm.moon % 360.0 + 360.0) % 360.0;
+      var nakIdx = (normMoon / nakSpan).floor() % 27;
+      var nakName = AstrologyCalculator.nakshatrasTa[nakIdx];
+
+      var aadhiRes = AadhiAnthaNazhigaiCalculator.calculate(
+        moonLongitude: normMoon,
+        nakshatraNameTa: nakName,
+        birthDateTime: probe,
+        utcOffsetHours: utcOffsetHours,
+      );
+
+      // If cursor is on a minute-rounded end boundary of the outgoing Nakshatra, advance 2m cleanly
+      if (iter == 0 && aadhiRes.nakshatraEndTime != null && !aadhiRes.nakshatraEndTime!.isAfter(cursor)) {
+        probe = cursor.add(const Duration(minutes: 2));
+        sm = SwissEphemerisCalculator.calculateSunMoonSidereal(probe, utcOffsetHours: utcOffsetHours);
+        normMoon = (sm.moon % 360.0 + 360.0) % 360.0;
+        nakIdx = (normMoon / nakSpan).floor() % 27;
+        nakName = AstrologyCalculator.nakshatrasTa[nakIdx];
+        aadhiRes = AadhiAnthaNazhigaiCalculator.calculate(
+          moonLongitude: normMoon,
+          nakshatraNameTa: nakName,
+          birthDateTime: probe,
+          utcOffsetHours: utcOffsetHours,
+        );
+      }
+
+      final DateTime? rawStart = aadhiRes.nakshatraStartTime;
+      final DateTime? rawEnd = aadhiRes.nakshatraEndTime;
+      final List<double> pDurs = aadhiRes.padaDurations;
+      final double totalUnits = pDurs.fold<double>(0.0, (a, b) => a + b);
+
+      if (rawStart == null || rawEnd == null || !rawEnd.isAfter(rawStart) || pDurs.length != 4 || totalUnits <= 0) {
+        break;
+      }
+
+      DateTime nakStart = rawStart;
+      if (prevNakEnd != null && (rawStart.difference(prevNakEnd).inMinutes).abs() <= 2) {
+        nakStart = prevNakEnd;
+      } else if (iter == 0 && rawStart.isAfter(windowStart) && rawStart.difference(windowStart).inSeconds <= 60) {
+        nakStart = windowStart;
+      }
+
+      if (!rawEnd.isAfter(cursor)) {
+        break;
+      }
+
+      final int totalMs = rawEnd.difference(nakStart).inMilliseconds;
+      double cumUnits = 0.0;
+      DateTime segStart = nakStart;
+
+      for (int pIdx = 0; pIdx < 4; pIdx++) {
+        cumUnits += pDurs[pIdx];
+        final DateTime rawBoundary = (pIdx == 3)
+            ? rawEnd
+            : nakStart.add(Duration(milliseconds: ((cumUnits / totalUnits) * totalMs).round()));
+        final DateTime segEnd = (pIdx == 3) ? rawEnd : _roundToNearestMinute(rawBoundary);
+
+        if (segEnd.isAfter(segStart)) {
+          timeline.add(TransitLagnaNakshatraPada(
+            nakshatraIndex: nakIdx,
+            nakshatraNameTa: aadhiRes.nakshatraNameTa,
+            pada: pIdx + 1,
+            startTime: segStart,
+            endTime: segEnd,
+            timeRange: '${timeFormatter.format(segStart)} - ${timeFormatter.format(segEnd)}',
+          ));
+          segStart = segEnd;
+        }
+      }
+
+      prevNakEnd = rawEnd;
+      cursor = rawEnd;
+    }
+
+    return timeline;
+  }
+
+  static DateTime _roundToNearestMinute(DateTime dt) {
+    final int addMin = (dt.second >= 30) ? 1 : 0;
+    return DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute + addMin);
+  }
+
+  static ({List<TransitLagnaNakshatraPada> padas, String? warning}) _matchPadasToLagnaPeriod({
+    required DateTime pStart,
+    required DateTime pEnd,
+    required List<TransitLagnaNakshatraPada> padaTimeline,
+    required DateFormat timeFormatter,
+  }) {
+    if (padaTimeline.isEmpty) {
+      return (padas: const [], warning: missingPadaTimingWarning);
+    }
+
+    final List<TransitLagnaNakshatraPada> matched = [];
+    int coveredMs = 0;
+
+    for (final seg in padaTimeline) {
+      final DateTime ovStart = seg.startTime.isAfter(pStart) ? seg.startTime : pStart;
+      final DateTime ovEnd = seg.endTime.isBefore(pEnd) ? seg.endTime : pEnd;
+      if (ovEnd.isAfter(ovStart)) {
+        coveredMs += ovEnd.difference(ovStart).inMilliseconds;
+        final bool tooShortEdgeSliver = ovEnd.difference(ovStart).inSeconds < 30 &&
+            timeFormatter.format(ovStart) == timeFormatter.format(ovEnd);
+        if (!tooShortEdgeSliver) {
+          matched.add(TransitLagnaNakshatraPada(
+            nakshatraIndex: seg.nakshatraIndex,
+            nakshatraNameTa: seg.nakshatraNameTa,
+            pada: seg.pada,
+            startTime: ovStart,
+            endTime: ovEnd,
+            timeRange: '${timeFormatter.format(ovStart)} - ${timeFormatter.format(ovEnd)}',
+          ));
+        }
+      }
+    }
+
+    final int expectedMs = pEnd.difference(pStart).inMilliseconds;
+    final bool hasUncoveredGap = matched.isEmpty || (expectedMs - coveredMs) > const Duration(minutes: 2).inMilliseconds;
+
+    return (
+      padas: matched,
+      warning: hasUncoveredGap ? missingPadaTimingWarning : null,
     );
   }
 

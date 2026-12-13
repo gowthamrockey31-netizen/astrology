@@ -25,6 +25,27 @@ class GowriPeriod {
   });
 }
 
+/// Represents a General Panchangam Nakshatra Pada interval overlapping a Transit Lagna period
+class TransitLagnaNakshatraPada {
+  final int nakshatraIndex;
+  final String nakshatraNameTa;
+  final int pada; // 1..4
+  final DateTime startTime;
+  final DateTime endTime;
+  final String timeRange;
+
+  const TransitLagnaNakshatraPada({
+    required this.nakshatraIndex,
+    required this.nakshatraNameTa,
+    required this.pada,
+    required this.startTime,
+    required this.endTime,
+    required this.timeRange,
+  });
+
+  String get labelTa => '$nakshatraNameTa - $pada பாதம் ($timeRange)';
+}
+
 /// Represents a 2-hour Transit Lagna period (கோச்சார லக்னம்)
 class DailyLagnaPeriod {
   final int rasiIndex;
@@ -34,6 +55,8 @@ class DailyLagnaPeriod {
   final DateTime startTime;
   final DateTime endTime;
   final bool isCurrent;
+  final List<TransitLagnaNakshatraPada> nakshatraPadas;
+  final String? padaWarning;
 
   const DailyLagnaPeriod({
     required this.rasiIndex,
@@ -43,6 +66,8 @@ class DailyLagnaPeriod {
     required this.startTime,
     required this.endTime,
     required this.isCurrent,
+    this.nakshatraPadas = const [],
+    this.padaWarning,
   });
 }
 
@@ -184,6 +209,8 @@ class DailyCalendarData {
 
   // Transit Lagna (கோச்சார லக்னம் - சூரியன் இருக்கும் ராசியிலிருந்து 2 மணி நேர சுழற்சி)
   final String currentTransitLagna;
+  final String? currentTransitLagnaPada;
+  final String? transitLagnaPadaWarning;
   final List<DailyLagnaPeriod> transitLagnas;
 
   // Transits
@@ -246,6 +273,8 @@ class DailyCalendarData {
     required this.padaSaramNotes,
     required this.specialEvents,
     required this.currentTransitLagna,
+    this.currentTransitLagnaPada,
+    this.transitLagnaPadaWarning,
     required this.transitLagnas,
   });
 }

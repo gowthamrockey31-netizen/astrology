@@ -16,7 +16,19 @@ import '../../daily_rasi_palan/screens/daily_rasi_palan_screen.dart';
 /// Module Screen: தினசரி நாள்காட்டி (Daily Calendar & Panchangam)
 class DailyCalendarScreen extends StatefulWidget {
   final DateTime? initialDate;
-  const DailyCalendarScreen({super.key, this.initialDate});
+  @visibleForTesting
+  final DailyCalendarData Function({
+    required DateTime targetDate,
+    required double latitude,
+    required double longitude,
+    required double utcOffsetHours,
+  })? calculatorOverride;
+
+  const DailyCalendarScreen({
+    super.key,
+    this.initialDate,
+    this.calculatorOverride,
+  });
 
   @override
   State<DailyCalendarScreen> createState() => _DailyCalendarScreenState();
@@ -82,12 +94,20 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
   }
 
   void _recalculate() {
-    _calendarData = DailyCalendarEngine.calculate(
-      targetDate: _selectedDate,
-      latitude: _latitude,
-      longitude: _longitude,
-      utcOffsetHours: _user.timezone,
-    );
+    final calc = widget.calculatorOverride;
+    _calendarData = calc != null
+        ? calc(
+            targetDate: _selectedDate,
+            latitude: _latitude,
+            longitude: _longitude,
+            utcOffsetHours: _user.timezone,
+          )
+        : DailyCalendarEngine.calculate(
+            targetDate: _selectedDate,
+            latitude: _latitude,
+            longitude: _longitude,
+            utcOffsetHours: _user.timezone,
+          );
   }
 
   void _showCityPicker() {
@@ -176,7 +196,13 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
 
   void _changeDay(int daysOffset) {
     setState(() {
-      _selectedDate = _selectedDate.add(Duration(days: daysOffset));
+      _selectedDate = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day + daysOffset,
+        _selectedDate.hour,
+        _selectedDate.minute,
+      );
       _recalculate();
     });
   }
@@ -854,9 +880,6 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
                     children: [
                       _buildInfoRow('சூலம் திசை', _calendarData.soolamDirectionTa),
                       _buildInfoRow('பரிகாரம்', _calendarData.pariharamTa, highlight: true),
-                      const Divider(color: AppColors.borderGold, height: 16),
-                      _buildInfoRow('உதயாத நாழிகை', _calendarData.udayathiNazhigai),
-                      _buildInfoRow('நட்சத்திர நாழிகை', _calendarData.nakshatraNazhigai),
                     ],
                   ),
                 ),
@@ -950,9 +973,35 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
                             const Icon(Icons.stars_rounded, color: AppColors.primaryGold, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
-                                'நடப்பு கோச்சார லக்னம்: ${_calendarData.currentTransitLagna}',
-                                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.lightGold),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'நடப்பு கோச்சார லக்னம்: ${_calendarData.currentTransitLagna}',
+                                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.lightGold),
+                                  ),
+                                  if (_calendarData.currentTransitLagnaPada != null && _calendarData.currentTransitLagnaPada!.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'நட்சத்திர பாதம்: ${_calendarData.currentTransitLagnaPada}',
+                                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+                                    ),
+                                  ] else if (_calendarData.transitLagnaPadaWarning != null) ...[
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.warning_amber_rounded, color: Colors.amberAccent, size: 13),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            _calendarData.transitLagnaPadaWarning!,
+                                            style: GoogleFonts.outfit(fontSize: 10.5, color: Colors.amberAccent),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -976,37 +1025,91 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
                               width: lagna.isCurrent ? 1.2 : 0.8,
                             ),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                '${lagna.rasiNameTa} (${lagna.rasiNameEn})',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12.5,
-                                  fontWeight: lagna.isCurrent ? FontWeight.bold : FontWeight.w500,
-                                  color: lagna.isCurrent ? AppColors.lightGold : Colors.white,
-                                ),
-                              ),
-                              if (lagna.isCurrent) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.25),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: Colors.greenAccent, width: 0.6),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            '${lagna.rasiNameTa} (${lagna.rasiNameEn})',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.outfit(
+                                              fontSize: 12.5,
+                                              fontWeight: lagna.isCurrent ? FontWeight.bold : FontWeight.w500,
+                                              color: lagna.isCurrent ? AppColors.lightGold : Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        if (lagna.isCurrent) ...[
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: Colors.green.withValues(alpha: 0.25),
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(color: Colors.greenAccent, width: 0.6),
+                                            ),
+                                            child: Text('தற்போது', style: GoogleFonts.outfit(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
                                   ),
-                                  child: Text('தற்போது', style: GoogleFonts.outfit(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    lagna.timeRange,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: lagna.isCurrent ? Colors.white : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (lagna.nakshatraPadas.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                ...lagna.nakshatraPadas.map(
+                                  (padaInfo) => Padding(
+                                    padding: const EdgeInsets.only(top: 1.5),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.star_rate_rounded, color: AppColors.primaryGold, size: 12),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            padaInfo.labelTa,
+                                            style: GoogleFonts.outfit(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: lagna.isCurrent ? AppColors.lightGold : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
-                              const Spacer(),
-                              Text(
-                                lagna.timeRange,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: lagna.isCurrent ? Colors.white : AppColors.textSecondary,
+                              if (lagna.padaWarning != null) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.warning_amber_rounded, color: Colors.amberAccent, size: 12),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        lagna.padaWarning!,
+                                        style: GoogleFonts.outfit(fontSize: 10.5, color: Colors.amberAccent),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         );

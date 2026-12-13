@@ -176,7 +176,7 @@ class TamilCalendarController extends ChangeNotifier {
 
   /// Move selected day by offset
   void changeDay(int daysOffset) {
-    selectDate(_selectedDate.add(Duration(days: daysOffset)));
+    selectDate(DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day + daysOffset));
   }
 
   /// Get single day data with caching
