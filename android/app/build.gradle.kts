@@ -64,10 +64,12 @@ tasks.matching { it.name == "assembleRelease" || it.name == "assembleDebug" }.co
         val isRelease = name == "assembleRelease"
         val apkName = if (isRelease) "app-release.apk" else "app-debug.apk"
         val subFolder = if (isRelease) "release" else "debug"
-        val srcApk = File(project.layout.buildDirectory.get().asFile, "outputs/flutter-apk/$apkName")
-        val altSrcApk = File(project.layout.buildDirectory.get().asFile, "outputs/apk/$subFolder/$apkName")
+        val apkDirOutput = File(project.layout.buildDirectory.get().asFile, "outputs/apk/$subFolder/$apkName")
+        val flutterApkOutput = File(project.layout.buildDirectory.get().asFile, "outputs/flutter-apk/$apkName")
         val targetDir = File(rootDir, "../build/app/outputs/flutter-apk")
-        val finalSrc = if (srcApk.exists()) srcApk else altSrcApk
+        // Prefer AGP's outputs/apk/<variant>/<apk> because FlutterPlugin copies to
+        // outputs/flutter-apk/ in a subsequent assemble doLast action.
+        val finalSrc = if (apkDirOutput.exists()) apkDirOutput else flutterApkOutput
         if (finalSrc.exists()) {
             targetDir.mkdirs()
             finalSrc.copyTo(File(targetDir, apkName), overwrite = true)

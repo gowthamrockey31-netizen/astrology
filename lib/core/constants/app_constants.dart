@@ -1,8 +1,8 @@
 class AppConstants {
   static const String appName = 'AstroDashaCare';
   static const String appSubtitle = 'Digital Consulting Center';
-  static const String appVersion = '1.0.13';
-  static const int buildNumber = 13;
+  static const String appVersion = '1.0.14';
+  static const int buildNumber = 14;
 
   // Platform Commission
   static const double platformCommissionRate = 0.20; // 20%

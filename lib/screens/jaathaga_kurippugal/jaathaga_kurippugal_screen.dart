@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_colors.dart';
 import '../../engine/dignity_engine.dart';
+import '../../models/daily_calendar_models.dart';
 import '../../models/dosham_result_model.dart';
 import '../../models/horoscope_calculation_result.dart';
 import '../../models/jaathaga_kurippugal_model.dart';
@@ -15,11 +16,13 @@ import '../../services/aadhi_antha_nazhigai_calculator.dart';
 import '../../services/ashtakavarga_calculator.dart';
 import '../../services/astrology_calculator.dart';
 import '../../services/auth_service.dart';
+import '../../services/daily_calendar_engine.dart';
 import '../../services/jaathaga_kurippugal_calculator.dart';
 import '../../services/jathaga_eras_calculator.dart';
 import '../../services/nazhigai_calculator.dart';
 import '../../services/pdf_generator_service.dart';
 import '../../services/planet_status_calculator.dart';
+import '../../services/profile_service.dart';
 import '../../services/rahu_ketu_dosham_calculator.dart';
 import '../../services/sevvai_dosham_calculator.dart';
 import '../../services/varga_calculator.dart';
@@ -33,13 +36,21 @@ import 'package:printing/printing.dart';
 
 class JaathagaKurippugalScreen extends StatefulWidget {
   final UserModel? user;
-  const JaathagaKurippugalScreen({super.key, this.user});
+  @visibleForTesting
+  final DateTime Function()? nowProvider;
+
+  const JaathagaKurippugalScreen({
+    super.key,
+    this.user,
+    this.nowProvider,
+  });
 
   @override
   State<JaathagaKurippugalScreen> createState() => _JaathagaKurippugalScreenState();
 }
 
-class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> with SingleTickerProviderStateMixin {
+class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late UserModel _user;
   late DateTime _birthDt;
   late HoroscopeCalculationResult _astroData;
@@ -51,6 +62,7 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
   late AshtakavargaResult _ashtakavargaResult;
   late AadhiAnthaNazhigaiResult _aadhiAnthaResult;
   late NazhigaiResult _udayadhiResult;
+  late DailyLagnaPeriod _syncedTransitLagna;
   late Map<String, dynamic> _erasResult;
   
   VargaType _selectedVarga = VargaType.d9;
@@ -94,8 +106,63 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ProfileService().addListener(_onProfileChanged);
     _loadAndCalculateData();
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ProfileService().removeListener(_onProfileChanged);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant JaathagaKurippugalScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.user != widget.user || oldWidget.nowProvider != widget.nowProvider) {
+      _loadAndCalculateData(widget.user);
+    }
+  }
+
+  (double, double, double) _effectiveCoordinates() {
+    final double lat = (_user.latitude != 0.0) ? _user.latitude : 10.3673;
+    final double lon = (_user.longitude != 0.0) ? _user.longitude : 77.9803;
+    final double tz = (_user.timezone != 0.0) ? _user.timezone : 5.5;
+    return (lat, lon, tz);
+  }
+
+  DailyLagnaPeriod _resolveCurrentTransitLagna() {
+    final (lat, lon, tz) = _effectiveCoordinates();
+    return DailyCalendarEngine.resolveTransitLagna(
+      dateTime: _birthDt,
+      latitude: lat,
+      longitude: lon,
+      utcOffsetHours: tz,
+      now: widget.nowProvider?.call(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {
+        _syncedTransitLagna = _resolveCurrentTransitLagna();
+      });
+    }
+  }
+
+  void _onProfileChanged() {
+    if (!mounted || widget.user != null) return;
+    final updated = AuthService.currentUser ?? ProfileService().activeProfile;
+    setState(() {
+      _loadAndCalculateData(updated);
+    });
+  }
+
+  String get _syncedTransitLagnaDisplay =>
+      '${_syncedTransitLagna.rasiNameTa} (${_syncedTransitLagna.rasiNameEn}) (${_syncedTransitLagna.timeRange})';
 
   @override
   void didChangeDependencies() {
@@ -183,9 +250,7 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
 
     _birthDt = DateTime(parsedDob.year, parsedDob.month, parsedDob.day, hour, minute);
 
-    final double lat = (_user.latitude != 0.0) ? _user.latitude : 10.3673;
-    final double lon = (_user.longitude != 0.0) ? _user.longitude : 77.9803;
-    final double tz = (_user.timezone != 0.0) ? _user.timezone : 5.5;
+    final (lat, lon, tz) = _effectiveCoordinates();
 
     _astroData = AstrologyCalculator.calculateHoroscope(
       dateOfBirth: _birthDt,
@@ -209,6 +274,7 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
       birthDateTime: _birthDt,
       utcOffsetHours: tz,
     );
+    _syncedTransitLagna = _resolveCurrentTransitLagna();
     _udayadhiResult = NazhigaiCalculator.calculateUdayadhiNazhigaiForLocation(
       eventTime: _birthDt,
       latitude: lat,
@@ -408,7 +474,7 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
           rows: [
             _InfoRow('தமிழ் வருடம்', _notes.tamilYearName),
             _InfoRow('அயனம்', _notes.ayanaKalam),
-            _InfoRow('லக்னம்', '${_notes.lagna} (${_notes.lagnaDegree})'),
+            _InfoRow('லக்னம்', _syncedTransitLagnaDisplay),
             _InfoRow('ராசி', _notes.rasi),
             _InfoRow('நட்சத்திரம்', '${_notes.nakshatra} (${_notes.pada})'),
             _InfoRow('நட்சத்திர நாதன்', _notes.starLord),
@@ -459,7 +525,10 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
         const SizedBox(height: 14),
 
         // 7. ஜாதக கட்டங்கள் (South Indian Jathagam Widget)
-        SouthIndianJathagamWidget(user: _user),
+        SouthIndianJathagamWidget(
+          user: _user,
+          syncedTransitLagna: _syncedTransitLagna,
+        ),
         const SizedBox(height: 20),
       ],
     );
@@ -698,6 +767,7 @@ class _JaathagaKurippugalScreenState extends State<JaathagaKurippugalScreen> wit
           icon: Icons.timer_rounded,
           rows: [
             _InfoRow('நட்சத்திரம்', '${_aadhiAnthaResult.nakshatraNameTa} (${_aadhiAnthaResult.pada}-ஆம் பாதம்)'),
+            _InfoRow('கோச்சார லக்னம் (Transit Lagna)', _syncedTransitLagnaDisplay),
             if (_aadhiAnthaResult.nakshatraStartTimeFormatted.isNotEmpty)
               _InfoRow('நட்சத்திர ஆரம்ப நேரம்', _aadhiAnthaResult.nakshatraStartTimeFormatted),
             if (_aadhiAnthaResult.nakshatraEndTimeFormatted.isNotEmpty)

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/theme/app_colors.dart';
 import '../engine/avastha_engine.dart';
 import '../engine/dignity_engine.dart';
+import '../models/daily_calendar_models.dart';
 import '../models/horoscope_calculation_result.dart';
 import '../models/planet_position.dart';
 import '../models/user_model.dart';
@@ -19,12 +20,14 @@ class SouthIndianJathagamWidget extends StatefulWidget {
   final UserModel? user;
   final bool isCallOverlay;
   final bool isLivePanchangam;
+  final DailyLagnaPeriod? syncedTransitLagna;
 
   const SouthIndianJathagamWidget({
     super.key,
     this.user,
     this.isCallOverlay = false,
     this.isLivePanchangam = false,
+    this.syncedTransitLagna,
   });
 
   @override
@@ -398,7 +401,7 @@ class _SouthIndianJathagamWidgetState extends State<SouthIndianJathagamWidget> {
                 }(),
                 const SizedBox(height: 2),
                 Text(
-                  'Lagna: ${lagnaDetail.rasiNameTa} (${lagnaDetail.rasiNameEn}) • Rasi: ${moonDetail.rasiNameTa} • Nakshatra: ${moonDetail.nakshatraNameTa}-${moonDetail.pada}',
+                  'Lagna: ${widget.syncedTransitLagna?.rasiNameTa ?? lagnaDetail.rasiNameTa} (${widget.syncedTransitLagna?.rasiNameEn ?? lagnaDetail.rasiNameEn}) • Rasi: ${moonDetail.rasiNameTa} • Nakshatra: ${moonDetail.nakshatraNameTa}-${moonDetail.pada}',
                   style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ],
@@ -428,7 +431,12 @@ class _SouthIndianJathagamWidgetState extends State<SouthIndianJathagamWidget> {
         spacing: 10,
         runSpacing: 5,
         children: [
-          _buildPanchangMiniItem('லக்னம்', '${lagna.rasiNameTa} (${lagna.degreeFormatted})'),
+          _buildPanchangMiniItem(
+            'லக்னம்',
+            widget.syncedTransitLagna != null
+                ? '${widget.syncedTransitLagna!.rasiNameTa} (${widget.syncedTransitLagna!.rasiNameEn})'
+                : '${lagna.rasiNameTa} (${lagna.degreeFormatted})',
+          ),
           _buildPanchangMiniItem('ராசி', '${moon.rasiNameTa} (${moon.rasiNameEn})'),
           _buildPanchangMiniItem('நட்சத்திரம்', '${moon.nakshatraNameTa} - ${moon.pada} பாதம்'),
           _buildPanchangMiniItem('அயனாம்சம்', 'திருகணிதம் ($ayanamsaStr)'),
@@ -523,7 +531,12 @@ class _SouthIndianJathagamWidgetState extends State<SouthIndianJathagamWidget> {
                   maxLines: 1,
                   softWrap: false,
                 )),
-                DataCell(Text(p.rasiNameTa, style: GoogleFonts.outfit(color: Colors.white, fontSize: 11))),
+                DataCell(Text(
+                  (isLagna && widget.syncedTransitLagna != null)
+                      ? widget.syncedTransitLagna!.rasiNameTa
+                      : p.rasiNameTa,
+                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 11),
+                )),
                 DataCell(Text("${p.nakshatraNameTa}-${p.pada}", style: GoogleFonts.outfit(color: AppColors.lightGold, fontWeight: FontWeight.w600, fontSize: 11))),
                 DataCell(Text(p.tamilStarLord, style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 11))),
                 DataCell(Text(p.tamilSubLord, style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 11))),

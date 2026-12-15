@@ -953,9 +953,9 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
 
                 const SizedBox(height: 14),
 
-                // SECTION 11: கோச்சார லக்னம் (Transit Lagna 2-hour Progression)
+                // SECTION 11: கோச்சார லக்னம் (Transit Lagna Progression)
                 _buildCardContainer(
-                  title: 'கோச்சார லக்னம் (Transit Lagna - 2 மணி நேர சுழற்சி)',
+                  title: 'கோச்சார லக்னம் (Transit Lagna)',
                   icon: Icons.auto_awesome_rounded,
                   accentColor: Colors.amberAccent,
                   child: Column(
@@ -1009,7 +1009,7 @@ class _DailyCalendarScreenState extends State<DailyCalendarScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'சூரியன் இருக்கும் ராசியில் உதயமாகி, 2 மணி நேரத்திற்கு ஒரு முறை அடுத்த ராசிக்கு மாற்றம் ஏற்படும் கால அட்டவணை:',
+                        'சூரிய உதயம் முதல் அந்தந்த இடம் மற்றும் நேரத்திற்கேற்ப லக்ன மாற்றம் ஏற்படும் கால அட்டவணை:',
                         style: GoogleFonts.poppins(fontSize: 11, color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 10),

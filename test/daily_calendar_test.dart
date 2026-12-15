@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:astrocall/models/user_model.dart';
 import 'package:astrocall/screens/daily_calendar/daily_calendar_screen.dart';
 import 'package:astrocall/services/aadhi_antha_nazhigai_calculator.dart';
+import 'package:astrocall/services/auth_service.dart';
 import 'package:astrocall/services/daily_calendar_engine.dart';
 import 'package:astrocall/services/astrology_calculator.dart';
 import 'package:astrocall/services/swiss_ephemeris_calculator.dart';
+import 'package:astrocall/widgets/south_indian_rasi_chart.dart';
 
 void main() {
   group('Daily Calendar (தினசரி நாள்காட்டி) Unit Tests', () {
@@ -281,21 +284,24 @@ void main() {
       expect(resAug24.jeevanTa, contains('1 ஜீவன்'));
     });
 
-    test('TEST 12: Transit Lagna 2-hour progression starting from Sun Rasi', () {
+    test('TEST 12: Transit Lagna progression continuously covers 24h from Sunrise matching Sidereal Ascendant', () {
       final dt = DateTime(2026, 8, 26);
       final res = DailyCalendarEngine.calculate(targetDate: dt);
 
-      // 12 periods of 2 hours
-      expect(res.transitLagnas.length, 12);
+      // Covers all 12 Zodiac Rasis continuously across 24 hours from sunrise
+      expect(res.transitLagnas.length, greaterThanOrEqualTo(12));
       expect(res.currentTransitLagna.isNotEmpty, true);
+      expect(res.transitLagnas.first.startTime, res.sunriseTime);
+      expect(res.transitLagnas.last.endTime, res.sunriseTime.add(const Duration(hours: 24)));
 
-      // 1st period should be the Sun's Rasi
+      // 1st period starts with the Sunrise Sidereal Ascendant Rasi and advances sequentially
       final sunRasiIdx = res.rawPlanets['Sun']!.rasiIndex;
-      expect(res.transitLagnas[0].rasiIndex, sunRasiIdx);
-
-      // Subsequent periods advance 1 Rasi every 2 hours
-      for (int i = 0; i < 12; i++) {
+      expect(res.transitLagnas.first.rasiIndex, sunRasiIdx);
+      for (int i = 0; i < res.transitLagnas.length; i++) {
         expect(res.transitLagnas[i].rasiIndex, (sunRasiIdx + i) % 12);
+        if (i > 0) {
+          expect(res.transitLagnas[i].startTime, res.transitLagnas[i - 1].endTime);
+        }
       }
     });
 
@@ -499,16 +505,16 @@ void main() {
         utcOffsetHours: 5.5,
       );
 
-      expect(res.transitLagnas.length, 12);
+      expect(res.transitLagnas.length, greaterThanOrEqualTo(12));
       expect(res.currentTransitLagnaPada, isNotNull);
       expect(res.currentTransitLagnaPada, isNotEmpty);
       expect(res.transitLagnaPadaWarning, isNull);
 
       int totalMidDayPadaTransitions = 0;
-      for (int i = 0; i < 12; i++) {
+      for (int i = 0; i < res.transitLagnas.length; i++) {
         final lagna = res.transitLagnas[i];
-        // Original 2-hour duration preserved strictly
-        expect(lagna.endTime.difference(lagna.startTime), const Duration(minutes: 120));
+        // Sidereal Ascendant duration is positive and sums continuously to 24h
+        expect(lagna.endTime.isAfter(lagna.startTime), true);
         expect(lagna.nakshatraPadas, isNotEmpty);
         expect(lagna.padaWarning, isNull);
 
@@ -562,7 +568,7 @@ void main() {
         nakshatraPadaTimelineOverride: const [],
       );
 
-      expect(res.transitLagnas.length, 12);
+      expect(res.transitLagnas.length, greaterThanOrEqualTo(12));
       expect(res.currentTransitLagnaPada, isNull);
       expect(res.transitLagnaPadaWarning, DailyCalendarEngine.missingPadaTimingWarning);
 
@@ -596,7 +602,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('கோச்சார லக்னம் (Transit Lagna - 2 மணி நேர சுழற்சி)'), findsOneWidget);
+      expect(find.text('கோச்சார லக்னம் (Transit Lagna)'), findsOneWidget);
       expect(find.textContaining('நட்சத்திர பாதம்: ${normalData.currentTransitLagnaPada}'), findsOneWidget);
       expect(find.text(firstPadaLabel), findsWidgets);
 
@@ -626,6 +632,316 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text(DailyCalendarEngine.missingPadaTimingWarning), findsWidgets);
+    });
+
+    test('TEST 19: Daily Calendar Transit Lagna matches Daily Transit Chart Ascendant across times, transitions, and locations', () {
+      final refCases = <({DateTime dt, double lat, double lon, double tz, String label})>[
+        (dt: DateTime(2026, 12, 13, 6, 25), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 sunrise+3m'),
+        (dt: DateTime(2026, 12, 13, 8, 31), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 08:31 AM'),
+        (dt: DateTime(2026, 12, 13, 9, 26), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 09:26 AM'),
+        (dt: DateTime(2026, 12, 13, 14, 45), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 afternoon'),
+        (dt: DateTime(2026, 12, 13, 21, 15), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 night'),
+        (dt: DateTime(2026, 12, 13, 2, 30), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 13 pre-sunrise'),
+        (dt: DateTime(2026, 12, 15, 9, 7), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 15 09:07 AM'),
+        (dt: DateTime(2026, 12, 15, 10, 20), lat: 13.0827, lon: 80.2707, tz: 5.5, label: 'Chennai Dec 15 10:20 AM'),
+        (dt: DateTime(2026, 12, 13, 8, 40), lat: 19.0760, lon: 72.8777, tz: 5.5, label: 'Mumbai 08:40 AM'),
+        (dt: DateTime(2026, 6, 15, 11, 20), lat: 10.3626, lon: 77.9920, tz: 5.5, label: 'Dindigul June'),
+      ];
+
+      for (final c in refCases) {
+        final actualDaily = DailyCalendarEngine.calculate(
+          targetDate: c.dt,
+          latitude: c.lat,
+          longitude: c.lon,
+          utcOffsetHours: c.tz,
+          transitLagnaNow: c.dt,
+        );
+        final expectedChartLagna = actualDaily.rawPlanets['Lagna']!;
+
+        expect(actualDaily.transitLagnas.length, greaterThanOrEqualTo(12), reason: c.label);
+        expect(expectedChartLagna.symbol, 'Asc', reason: c.label);
+        expect(
+          actualDaily.currentTransitLagna,
+          '${expectedChartLagna.rasiNameTa} (${expectedChartLagna.rasiNameEn})',
+          reason: '${c.label}: Transit Lagna banner must match Daily Transit Chart Ascendant',
+        );
+
+        if (!c.dt.isBefore(actualDaily.sunriseTime)) {
+          final currentRows = actualDaily.transitLagnas.where((p) => p.isCurrent).toList();
+          expect(currentRows.length, 1, reason: c.label);
+          expect(currentRows.single.rasiIndex, expectedChartLagna.rasiIndex, reason: c.label);
+          expect(currentRows.single.rasiNameTa, expectedChartLagna.rasiNameTa, reason: c.label);
+        }
+      }
+
+      // Verify transition consistency across all intervals of a full Vedic day (Chennai)
+      final base = DailyCalendarEngine.calculate(
+        targetDate: DateTime(2026, 11, 15, 12, 0),
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        transitLagnaNow: DateTime(2026, 11, 15, 12, 0),
+      );
+      for (final period in base.transitLagnas) {
+        final midMs = period.endTime.difference(period.startTime).inMilliseconds ~/ 2;
+        final inside = period.startTime.add(Duration(milliseconds: midMs));
+        final beforeEnd = period.endTime.subtract(const Duration(seconds: 5));
+        for (final probe in [inside, beforeEnd]) {
+          final calcAtProbe = DailyCalendarEngine.calculate(
+            targetDate: probe,
+            latitude: 13.0827,
+            longitude: 80.2707,
+            utcOffsetHours: 5.5,
+            transitLagnaNow: probe,
+          );
+          final chartLagna = calcAtProbe.rawPlanets['Lagna']!;
+          expect(calcAtProbe.currentTransitLagna, '${chartLagna.rasiNameTa} (${chartLagna.rasiNameEn})');
+          expect(chartLagna.rasiIndex, period.rasiIndex);
+        }
+      }
+    });
+
+    testWidgets('TEST 20: DailyCalendarScreen renders matching Transit Lagna banner and active row with Daily Transit Chart', (tester) async {
+      tester.view.physicalSize = const Size(900, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      final prevUser = AuthService.currentUser;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        if (prevUser != null) {
+          AuthService.updateCurrentUser(prevUser);
+        } else {
+          AuthService.logout();
+        }
+      });
+
+      final chennaiUser = UserModel(
+        id: 'test_chennai_daily',
+        name: 'Test User',
+        mobile: '+919876543210',
+        gender: 'Male',
+        dob: '2026-12-13',
+        timeOfBirth: '08:31 AM',
+        placeOfBirth: 'Chennai',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        country: 'India',
+        zodiac: 'Makaram',
+        nakshatra: 'Thiruvonam',
+        lagna: 'Dhanusu',
+        walletBalance: 0,
+        profilePhoto: '',
+        latitude: 13.0827,
+        longitude: 80.2707,
+        timezone: 5.5,
+      );
+      AuthService.updateCurrentUser(chennaiUser);
+
+      final targetDt = DateTime(2026, 12, 13, 8, 31);
+      final expectedData = DailyCalendarEngine.calculate(
+        targetDate: targetDt,
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        transitLagnaNow: targetDt,
+      );
+      final chartLagna = expectedData.rawPlanets['Lagna']!;
+      expect(expectedData.currentTransitLagna, '${chartLagna.rasiNameTa} (${chartLagna.rasiNameEn})');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DailyCalendarScreen(initialDate: targetDt),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.text('நடப்பு கோச்சார லக்னம்: ${chartLagna.rasiNameTa} (${chartLagna.rasiNameEn})'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('TEST 21: Daily Transit Chart Asc and Transit Lagna section both show மகரம் on Dec 15 10:20 AM & sync dynamically', (tester) async {
+      tester.view.physicalSize = const Size(900, 2200);
+      tester.view.devicePixelRatio = 1.0;
+      final prevUser = AuthService.currentUser;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        if (prevUser != null) {
+          AuthService.updateCurrentUser(prevUser);
+        } else {
+          AuthService.logout();
+        }
+      });
+
+      final chennaiUser = UserModel(
+        id: 'test_dec15_chart',
+        name: 'Test User',
+        mobile: '+919876543210',
+        gender: 'Male',
+        dob: '2026-12-15',
+        timeOfBirth: '10:20 AM',
+        placeOfBirth: 'Chennai',
+        city: 'Chennai',
+        state: 'Tamil Nadu',
+        country: 'India',
+        zodiac: 'Kumbam',
+        nakshatra: 'Avittam',
+        lagna: 'Makaram',
+        walletBalance: 0,
+        profilePhoto: '',
+        latitude: 13.0827,
+        longitude: 80.2707,
+        timezone: 5.5,
+      );
+      AuthService.updateCurrentUser(chennaiUser);
+
+      // 1. Screenshot scenario: Dec 15, 2026 10:20 AM Chennai
+      final dec15Morning = DateTime(2026, 12, 15, 10, 20);
+      final calDec15 = DailyCalendarEngine.calculate(
+        targetDate: dec15Morning,
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        transitLagnaNow: dec15Morning,
+      );
+
+      // Both Daily Transit Chart and Transit Lagna banner/active row show மகரம் (9) ~08:40 AM - 10:33 AM
+      expect(calDec15.rawPlanets['Lagna']!.rasiIndex, 9);
+      expect(calDec15.rawPlanets['Lagna']!.rasiNameTa, 'மகரம்');
+      expect(calDec15.rawPlanets['Lagna']!.symbol, 'Asc');
+      expect(calDec15.currentTransitLagna, 'மகரம் (Capricorn)');
+      final activeRows = calDec15.transitLagnas.where((p) => p.isCurrent).toList();
+      expect(activeRows.length, 1);
+      expect(activeRows.single.rasiIndex, 9);
+      expect(activeRows.single.rasiNameTa, 'மகரம்');
+      expect(!dec15Morning.isBefore(activeRows.single.startTime) && dec15Morning.isBefore(activeRows.single.endTime), isTrue);
+
+      // Existing sunrise planet placements remain untouched
+      expect(calDec15.rawPlanets['Sun']!.rasiNameTa, 'விருச்சிகம்');
+      expect(calDec15.rawPlanets['Moon']!.rasiNameTa, 'கும்பம்');
+      expect(calDec15.rawPlanets['Rahu']!.rasiNameTa, 'மகரம்');
+      expect(calDec15.rawPlanets['Ketu']!.rasiNameTa, 'கடகம்');
+      expect(calDec15.rawPlanets['Venus']!.rasiNameTa, 'துலாம்');
+      expect(calDec15.rawPlanets['Saturn']!.rasiNameTa, 'மீனம்');
+      expect(calDec15.rawPlanets['Mandi']!.rasiNameTa, 'மிதுனம்');
+
+      // 2. Render DailyCalendarScreen with deterministic calculatorOverride for dec15Morning
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DailyCalendarScreen(
+            initialDate: dec15Morning,
+            calculatorOverride: ({
+              required DateTime targetDate,
+              required double latitude,
+              required double longitude,
+              required double utcOffsetHours,
+            }) =>
+                DailyCalendarEngine.calculate(
+              targetDate: targetDate,
+              latitude: latitude,
+              longitude: longitude,
+              utcOffsetHours: utcOffsetHours,
+              transitLagnaNow: dec15Morning,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // Verify Daily Transit Chart has red 'Asc' in மகரம் AND Transit Lagna banner displays மகரம்
+      final rasiChartFinder = find.byType(SouthIndianRasiChart);
+      await tester.ensureVisible(rasiChartFinder);
+      await tester.pump();
+
+      final ascFinder = find.descendant(of: rasiChartFinder, matching: find.text('Asc'));
+      expect(ascFinder, findsOneWidget);
+
+      final makaramLabel = find.descendant(of: rasiChartFinder, matching: find.text('மகரம்'));
+      final dhanusuLabel = find.descendant(of: rasiChartFinder, matching: find.text('தனுசு'));
+      final rahuLabel = find.descendant(of: rasiChartFinder, matching: find.text('ரா'));
+      expect(makaramLabel, findsOneWidget);
+      expect(dhanusuLabel, findsOneWidget);
+      expect(rahuLabel, findsOneWidget);
+
+      final ascCenter = tester.getCenter(ascFinder);
+      final makaramCenter = tester.getCenter(makaramLabel);
+      final dhanusuCenter = tester.getCenter(dhanusuLabel);
+      final rahuCenter = tester.getCenter(rahuLabel);
+      expect((ascCenter - makaramCenter).distance < (ascCenter - dhanusuCenter).distance, isTrue);
+      expect((ascCenter - rahuCenter).distance < 60.0, isTrue);
+
+      final transitSectionContainer = find
+          .ancestor(
+            of: find.text('கோச்சார லக்னம் (Transit Lagna)'),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(
+        find.descendant(
+          of: transitSectionContainer,
+          matching: find.text('நடப்பு கோச்சார லக்னம்: மகரம் (Capricorn)'),
+        ),
+        findsOneWidget,
+      );
+      final activeRowContainer = find
+          .ancestor(
+            of: find.text(activeRows.single.timeRange),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(find.descendant(of: activeRowContainer, matching: find.text('மகரம் (Capricorn)')), findsOneWidget);
+      expect(find.descendant(of: activeRowContainer, matching: find.text('தற்போது')), findsOneWidget);
+      expect(find.descendant(of: transitSectionContainer, matching: find.text('தற்போது')), findsOneWidget);
+
+      // 3. Verify both Daily Transit Chart & Transit Lagna move together when time or location changes
+      final timesToCheck = [
+        DateTime(2026, 12, 15, 6, 25), // விருச்சிகம்
+        DateTime(2026, 12, 15, 7, 30), // தனுசு
+        DateTime(2026, 12, 15, 9, 7),  // மகரம்
+        DateTime(2026, 12, 15, 11, 0), // கும்பம்
+      ];
+      final Set<int> distinctRasis = {};
+      for (final t in timesToCheck) {
+        final resT = DailyCalendarEngine.calculate(
+          targetDate: t,
+          latitude: 13.0827,
+          longitude: 80.2707,
+          utcOffsetHours: 5.5,
+          transitLagnaNow: t,
+        );
+        final lagna = resT.rawPlanets['Lagna']!;
+        expect(resT.currentTransitLagna, '${lagna.rasiNameTa} (${lagna.rasiNameEn})');
+        expect(resT.transitLagnas.singleWhere((p) => p.isCurrent).rasiIndex, lagna.rasiIndex);
+        distinctRasis.add(lagna.rasiIndex);
+      }
+      expect(distinctRasis.length, 4);
+
+      // Location shift (Mumbai vs Chennai at cusp time 08:45 AM IST: Chennai is மகரம், Mumbai is தனுசு)
+      final cuspIst = DateTime(2026, 12, 15, 8, 45);
+      final chennaiCusp = DailyCalendarEngine.calculate(
+        targetDate: cuspIst,
+        latitude: 13.0827,
+        longitude: 80.2707,
+        utcOffsetHours: 5.5,
+        transitLagnaNow: cuspIst,
+      );
+      final mumbaiCusp = DailyCalendarEngine.calculate(
+        targetDate: cuspIst,
+        latitude: 19.0760,
+        longitude: 72.8777,
+        utcOffsetHours: 5.5,
+        transitLagnaNow: cuspIst,
+      );
+      expect(chennaiCusp.rawPlanets['Lagna']!.rasiNameTa, 'மகரம்');
+      expect(chennaiCusp.currentTransitLagna, 'மகரம் (Capricorn)');
+      expect(chennaiCusp.transitLagnas.singleWhere((p) => p.isCurrent).rasiNameTa, 'மகரம்');
+      expect(mumbaiCusp.rawPlanets['Lagna']!.rasiNameTa, 'தனுசு');
+      expect(mumbaiCusp.currentTransitLagna, 'தனுசு (Sagittarius)');
+      expect(mumbaiCusp.transitLagnas.singleWhere((p) => p.isCurrent).rasiNameTa, 'தனுசு');
     });
   });
 }

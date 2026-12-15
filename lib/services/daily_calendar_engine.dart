@@ -107,6 +107,8 @@ class DailyCalendarEngine {
     double longitude = 80.2707,
     double utcOffsetHours = 5.5,
     List<TransitLagnaNakshatraPada>? nakshatraPadaTimelineOverride,
+    DateTime? transitLagnaNow,
+    bool resolvePreSunriseFromPreviousDay = true,
   }) {
     // 1. Calculate authoritative ephemeris and sunrise/sunset (NOAA EoT + 50' refraction)
     final sunTimes = AstrologyCalculator.calculateSunriseSunset(targetDate, latitude, longitude, utcOffsetHours);
@@ -361,11 +363,39 @@ class DailyCalendarEngine {
 
     final timeFormatter = DateFormat('hh:mm a');
 
-    // 15. Transit Lagna (கோச்சார லக்னம் - சூரியன் இருக்கும் ராசியிலிருந்து 2 மணி நேரத்திற்கு ஒரு ராசி மாற்றம்)
-    final int sunRasiIdx = (sunLongSunrise / 30.0).floor() % 12;
-    final nowTime = DateTime.now();
+    // 15. Transit Lagna (கோச்சார லக்னம் - Daily Transit Chart Sidereal Astronomical Ascendant)
+    final DateTime nowTime = transitLagnaNow ?? DateTime.now();
     final bool isToday = (nowTime.year == targetDate.year && nowTime.month == targetDate.month && nowTime.day == targetDate.day);
-    final DateTime evalTime = isToday ? nowTime : sunrise;
+    final bool hasExplicitTime = targetDate.hour != 0 ||
+        targetDate.minute != 0 ||
+        targetDate.second != 0 ||
+        targetDate.millisecond != 0 ||
+        targetDate.microsecond != 0;
+    final DateTime evalTime = transitLagnaNow ??
+        (isToday
+            ? nowTime
+            : (hasExplicitTime
+                ? targetDate
+                : DateTime(
+                    targetDate.year,
+                    targetDate.month,
+                    targetDate.day,
+                    nowTime.hour,
+                    nowTime.minute,
+                    nowTime.second,
+                  )));
+
+    // Compute the Sidereal Astronomical Ascendant once for both Daily Transit Chart
+    // (red 'Asc' marker) and Daily Calendar Transit Lagna details.
+    final PlanetDetail chartLagnaDetail =
+        (!resolvePreSunriseFromPreviousDay || evalTime.isAtSameMomentAs(sunrise))
+            ? astroData.lagna
+            : AstrologyCalculator.calculateHoroscope(
+                dateOfBirth: evalTime,
+                latitude: latitude,
+                longitude: longitude,
+                utcOffsetHours: utcOffsetHours,
+              ).lagna;
 
     // Build General Panchangam Nakshatra Pada timeline across the 24-hour Transit Lagna window
     final DateTime lagnaWindowEnd = sunrise.add(const Duration(hours: 24));
@@ -376,20 +406,29 @@ class DailyCalendarEngine {
           utcOffsetHours: utcOffsetHours,
         );
 
+    final ascWindows = _buildSiderealAscendantWindows(
+      windowStart: sunrise,
+      windowEnd: lagnaWindowEnd,
+      latitude: latitude,
+      longitude: longitude,
+      utcOffsetHours: utcOffsetHours,
+    );
+
     final List<DailyLagnaPeriod> transitLagnaList = [];
-    int activeLagnaRasi = sunRasiIdx;
-    String activeLagnaStr = '${AstrologyCalculator.rasiNamesTa[sunRasiIdx]} (${AstrologyCalculator.rasiNamesEn[sunRasiIdx]})';
+    final String activeLagnaStr = '${chartLagnaDetail.rasiNameTa} (${chartLagnaDetail.rasiNameEn})';
     String? activeLagnaPadaStr;
     String? overallPadaWarning;
+    bool foundCurrentPeriod = false;
 
-    for (int i = 0; i < 12; i++) {
-      final pStart = sunrise.add(Duration(minutes: i * 120));
-      final pEnd = sunrise.add(Duration(minutes: (i + 1) * 120));
-      final rIdx = (sunRasiIdx + i) % 12;
-      final isCurr = !evalTime.isBefore(pStart) && evalTime.isBefore(pEnd);
+    for (final w in ascWindows) {
+      final pStart = w.startTime;
+      final pEnd = w.endTime;
+      final rIdx = w.rasiIndex;
+      final isCurr = !evalTime.isBefore(pStart) &&
+          evalTime.isBefore(pEnd) &&
+          rIdx == chartLagnaDetail.rasiIndex;
       if (isCurr) {
-        activeLagnaRasi = rIdx;
-        activeLagnaStr = '${AstrologyCalculator.rasiNamesTa[rIdx]} (${AstrologyCalculator.rasiNamesEn[rIdx]})';
+        foundCurrentPeriod = true;
       }
 
       final mapped = _matchPadasToLagnaPeriod(
@@ -428,6 +467,82 @@ class DailyCalendarEngine {
       ));
     }
 
+    // Handle sub-second boundary cusp precision so active list item stays aligned with chartLagnaDetail
+    if (!foundCurrentPeriod &&
+        !evalTime.isBefore(sunrise) &&
+        evalTime.isBefore(lagnaWindowEnd) &&
+        transitLagnaList.isNotEmpty) {
+      int bestIdx = -1;
+      int bestDistMs = 1 << 62;
+      for (int i = 0; i < transitLagnaList.length; i++) {
+        final p = transitLagnaList[i];
+        if (p.rasiIndex == chartLagnaDetail.rasiIndex) {
+          final distStart = (evalTime.difference(p.startTime).inMilliseconds).abs();
+          final distEnd = (evalTime.difference(p.endTime).inMilliseconds).abs();
+          final d = distStart < distEnd ? distStart : distEnd;
+          if (d < bestDistMs) {
+            bestDistMs = d;
+            bestIdx = i;
+          }
+        }
+      }
+      if (bestIdx >= 0) {
+        final p = transitLagnaList[bestIdx];
+        transitLagnaList[bestIdx] = DailyLagnaPeriod(
+          rasiIndex: p.rasiIndex,
+          rasiNameTa: p.rasiNameTa,
+          rasiNameEn: p.rasiNameEn,
+          timeRange: p.timeRange,
+          startTime: p.startTime,
+          endTime: p.endTime,
+          isCurrent: true,
+          nakshatraPadas: p.nakshatraPadas,
+          padaWarning: p.padaWarning,
+        );
+        for (final seg in p.nakshatraPadas) {
+          if (!evalTime.isBefore(seg.startTime) && evalTime.isBefore(seg.endTime)) {
+            activeLagnaPadaStr = seg.labelTa;
+            break;
+          }
+        }
+        if (activeLagnaPadaStr == null && p.nakshatraPadas.isNotEmpty) {
+          activeLagnaPadaStr = p.nakshatraPadas.first.labelTa;
+        }
+      }
+    }
+
+    if (resolvePreSunriseFromPreviousDay &&
+        (transitLagnaNow != null || !isToday) &&
+        evalTime.isBefore(sunrise)) {
+      final prevData = calculate(
+        targetDate: targetDate.subtract(const Duration(days: 1)),
+        latitude: latitude,
+        longitude: longitude,
+        utcOffsetHours: utcOffsetHours,
+        nakshatraPadaTimelineOverride: nakshatraPadaTimelineOverride,
+        transitLagnaNow: evalTime,
+        resolvePreSunriseFromPreviousDay: false,
+      );
+      for (final prevPeriod in prevData.transitLagnas) {
+        if (!evalTime.isBefore(prevPeriod.startTime) && evalTime.isBefore(prevPeriod.endTime)) {
+          activeLagnaPadaStr = null;
+          for (final seg in prevPeriod.nakshatraPadas) {
+            if (!evalTime.isBefore(seg.startTime) && evalTime.isBefore(seg.endTime)) {
+              activeLagnaPadaStr = seg.labelTa;
+              break;
+            }
+          }
+          if (activeLagnaPadaStr == null && prevPeriod.nakshatraPadas.isNotEmpty) {
+            activeLagnaPadaStr = prevPeriod.nakshatraPadas.first.labelTa;
+          }
+          if (prevPeriod.padaWarning != null && overallPadaWarning == null) {
+            overallPadaWarning = prevPeriod.padaWarning;
+          }
+          break;
+        }
+      }
+    }
+
     if (activeLagnaPadaStr == null && overallPadaWarning == null && transitLagnaList.isNotEmpty) {
       final fallbackPadas = transitLagnaList.first.nakshatraPadas;
       if (fallbackPadas.isNotEmpty) {
@@ -437,31 +552,33 @@ class DailyCalendarEngine {
       }
     }
 
-    // Update rawPlanets with the active Transit Lagna point for the chart display
+    // Update rawPlanets with the Sidereal Ascendant for Daily Transit Chart display
+    // while keeping existing Sun..Mandi planet placements unchanged.
     final updatedPlanets = Map<String, PlanetDetail>.from(astroData.planets);
-    final lagnaLong = (activeLagnaRasi * 30.0 + 15.0);
     updatedPlanets['Lagna'] = PlanetDetail(
-      name: 'Lagna',
-      tamilName: 'லக்னம்',
+      name: chartLagnaDetail.name,
+      tamilName: chartLagnaDetail.tamilName,
       symbol: 'Asc',
-      longitude: lagnaLong,
-      rasiIndex: activeLagnaRasi,
-      rasiNameEn: AstrologyCalculator.rasiNamesEn[activeLagnaRasi],
-      rasiNameTa: AstrologyCalculator.rasiNamesTa[activeLagnaRasi],
-      degreeInRasi: 15.0,
-      nakshatraIndex: (lagnaLong / nakSpan).floor() % 27,
-      nakshatraNameEn: AstrologyCalculator.nakshatrasEn[(lagnaLong / nakSpan).floor() % 27],
-      nakshatraNameTa: AstrologyCalculator.nakshatrasTa[(lagnaLong / nakSpan).floor() % 27],
-      pada: 2,
-      starLord: AstrologyCalculator.planetLords[((lagnaLong / nakSpan).floor() % 27) % 9],
-      subLord: '',
-      tamilStarLord: AstrologyCalculator.planetLordsTa[((lagnaLong / nakSpan).floor() % 27) % 9],
-      tamilSubLord: '',
-      navamsaPart: 4,
-      navamsaIndex: activeLagnaRasi,
-      navamsaRasiTa: AstrologyCalculator.rasiNamesTa[activeLagnaRasi],
-      navamsaRasiEn: AstrologyCalculator.rasiNamesEn[activeLagnaRasi],
-      isRetrograde: false,
+      longitude: chartLagnaDetail.longitude,
+      totalArcseconds: chartLagnaDetail.totalArcseconds,
+      rasiIndex: chartLagnaDetail.rasiIndex,
+      rasiNameEn: chartLagnaDetail.rasiNameEn,
+      rasiNameTa: chartLagnaDetail.rasiNameTa,
+      degreeInRasi: chartLagnaDetail.degreeInRasi,
+      rasiArcseconds: chartLagnaDetail.rasiArcseconds,
+      nakshatraIndex: chartLagnaDetail.nakshatraIndex,
+      nakshatraNameEn: chartLagnaDetail.nakshatraNameEn,
+      nakshatraNameTa: chartLagnaDetail.nakshatraNameTa,
+      pada: chartLagnaDetail.pada,
+      starLord: chartLagnaDetail.starLord,
+      subLord: chartLagnaDetail.subLord,
+      tamilStarLord: chartLagnaDetail.tamilStarLord,
+      tamilSubLord: chartLagnaDetail.tamilSubLord,
+      navamsaPart: chartLagnaDetail.navamsaPart,
+      navamsaIndex: chartLagnaDetail.navamsaIndex,
+      navamsaRasiTa: chartLagnaDetail.navamsaRasiTa,
+      navamsaRasiEn: chartLagnaDetail.navamsaRasiEn,
+      isRetrograde: chartLagnaDetail.isRetrograde,
     );
 
     return DailyCalendarData(
@@ -642,7 +759,8 @@ class DailyCalendarEngine {
       if (ovEnd.isAfter(ovStart)) {
         coveredMs += ovEnd.difference(ovStart).inMilliseconds;
         final bool tooShortEdgeSliver = ovEnd.difference(ovStart).inSeconds < 30 &&
-            timeFormatter.format(ovStart) == timeFormatter.format(ovEnd);
+            timeFormatter.format(ovStart) == timeFormatter.format(ovEnd) &&
+            (matched.isNotEmpty || pEnd.difference(pStart).inSeconds >= 30);
         if (!tooShortEdgeSliver) {
           matched.add(TransitLagnaNakshatraPada(
             nakshatraIndex: seg.nakshatraIndex,
@@ -1214,5 +1332,153 @@ class DailyCalendarEngine {
     } else {
       return 'until tomorrow $timeStr';
     }
+  }
+
+  static int _siderealAscendantRasiAt(
+    DateTime dt,
+    double latitude,
+    double longitude,
+    double utcOffsetHours,
+  ) {
+    final jd = SwissEphemerisCalculator.getJulianDay(dt, utcOffsetHours: utcOffsetHours);
+    final ayanamsa = SwissEphemerisCalculator.calculateLahiriAyanamsa(jd);
+    final ascLon = SwissEphemerisCalculator.calculateAscendantSidereal(
+      jd: jd,
+      latitude: latitude,
+      longitude: longitude,
+      ayanamsa: ayanamsa,
+    );
+    return (ascLon / 30.0).floor() % 12;
+  }
+
+  static List<({int rasiIndex, DateTime startTime, DateTime endTime})> _buildSiderealAscendantWindows({
+    required DateTime windowStart,
+    required DateTime windowEnd,
+    required double latitude,
+    required double longitude,
+    required double utcOffsetHours,
+  }) {
+    final List<({int rasiIndex, DateTime startTime, DateTime endTime})> windows = [];
+    const Duration scanStep = Duration(minutes: 2);
+
+    DateTime segStart = windowStart;
+    int currentRasi = _siderealAscendantRasiAt(windowStart, latitude, longitude, utcOffsetHours);
+    DateTime prevTime = windowStart;
+
+    while (prevTime.isBefore(windowEnd)) {
+      final candidate = prevTime.add(scanStep);
+      final nextTime = candidate.isAfter(windowEnd) ? windowEnd : candidate;
+      final nextRasi = _siderealAscendantRasiAt(nextTime, latitude, longitude, utcOffsetHours);
+
+      if (nextRasi != currentRasi) {
+        DateTime lo = prevTime;
+        DateTime hi = nextTime;
+        while (hi.difference(lo).inMilliseconds > 100) {
+          final mid = lo.add(Duration(milliseconds: hi.difference(lo).inMilliseconds ~/ 2));
+          final midRasi = _siderealAscendantRasiAt(mid, latitude, longitude, utcOffsetHours);
+          if (midRasi == currentRasi) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        if (hi.isAfter(segStart)) {
+          windows.add((rasiIndex: currentRasi, startTime: segStart, endTime: hi));
+          segStart = hi;
+        }
+        currentRasi = nextRasi;
+      }
+      prevTime = nextTime;
+    }
+
+    if (windowEnd.isAfter(segStart)) {
+      windows.add((rasiIndex: currentRasi, startTime: segStart, endTime: windowEnd));
+    }
+    return windows;
+  }
+
+  static ({DateTime sunrise, List<DailyLagnaPeriod> periods}) _calculateTwoHourTransitLagnasForPanchangam({
+    required DateTime targetDate,
+    required double latitude,
+    required double longitude,
+    required double utcOffsetHours,
+    required DateTime evalTime,
+  }) {
+    final sunTimes = AstrologyCalculator.calculateSunriseSunset(targetDate, latitude, longitude, utcOffsetHours);
+    final sunrise = sunTimes['sunrise']!;
+    final smSunrise = SwissEphemerisCalculator.calculateSunMoonSidereal(sunrise, utcOffsetHours: utcOffsetHours);
+    final int sunRasiIdx = (smSunrise.sun / 30.0).floor() % 12;
+    final timeFormatter = DateFormat('hh:mm a');
+    final List<DailyLagnaPeriod> periods = [];
+
+    for (int i = 0; i < 12; i++) {
+      final pStart = sunrise.add(Duration(minutes: i * 120));
+      final pEnd = sunrise.add(Duration(minutes: (i + 1) * 120));
+      final rIdx = (sunRasiIdx + i) % 12;
+      periods.add(DailyLagnaPeriod(
+        rasiIndex: rIdx,
+        rasiNameTa: AstrologyCalculator.rasiNamesTa[rIdx],
+        rasiNameEn: AstrologyCalculator.rasiNamesEn[rIdx],
+        timeRange: '${timeFormatter.format(pStart)} - ${timeFormatter.format(pEnd)}',
+        startTime: pStart,
+        endTime: pEnd,
+        isCurrent: !evalTime.isBefore(pStart) && evalTime.isBefore(pEnd),
+      ));
+    }
+    return (sunrise: sunrise, periods: periods);
+  }
+
+  /// Resolves the active 2-hour Transit Lagna period for General Panchangam
+  /// without changing General Panchangam's existing calculation behavior.
+  static DailyLagnaPeriod resolveTransitLagna({
+    required DateTime dateTime,
+    double latitude = 13.0827,
+    double longitude = 80.2707,
+    double utcOffsetHours = 5.5,
+    DateTime? now,
+  }) {
+    final DateTime effectiveNow = now ?? DateTime.now();
+    final bool isSameDayAsNow = effectiveNow.year == dateTime.year &&
+        effectiveNow.month == dateTime.month &&
+        effectiveNow.day == dateTime.day;
+
+    final DateTime evalTime = isSameDayAsNow ? effectiveNow : dateTime;
+    final currentCycle = _calculateTwoHourTransitLagnasForPanchangam(
+      targetDate: dateTime,
+      latitude: latitude,
+      longitude: longitude,
+      utcOffsetHours: utcOffsetHours,
+      evalTime: evalTime,
+    );
+
+    if (isSameDayAsNow && now == null) {
+      for (final p in currentCycle.periods) {
+        if (p.isCurrent) return p;
+      }
+      return currentCycle.periods.first;
+    }
+
+    for (final p in currentCycle.periods) {
+      if (!evalTime.isBefore(p.startTime) && evalTime.isBefore(p.endTime)) {
+        return p;
+      }
+    }
+
+    if (!isSameDayAsNow && evalTime.isBefore(currentCycle.sunrise)) {
+      final prevCycle = _calculateTwoHourTransitLagnasForPanchangam(
+        targetDate: dateTime.subtract(const Duration(days: 1)),
+        latitude: latitude,
+        longitude: longitude,
+        utcOffsetHours: utcOffsetHours,
+        evalTime: evalTime,
+      );
+      for (final p in prevCycle.periods) {
+        if (!evalTime.isBefore(p.startTime) && evalTime.isBefore(p.endTime)) {
+          return p;
+        }
+      }
+    }
+
+    return currentCycle.periods.first;
   }
 }
